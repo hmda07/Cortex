@@ -31,8 +31,8 @@ Assistente pessoal privado: lê as caixas de email por IMAP (só leitura), extra
   na mesma cache; as memórias e assuntos são criados pelo mesmo código da leitura ao vivo.
 - Variáveis no `.env` (opcionais):
   - `OPENAI_READING_MODEL` (padrão `gpt-6.1-terra`), `OPENAI_READING_TIER` (padrão `flex`);
-  - `CORTEX_BATCH_DAILY_USD` (padrão `5`; `0` desliga os lotes), `CORTEX_BATCH_MAX_PARTS` (padrão `2000` por lote),
-    `CORTEX_BATCH_MODEL` (padrão: o mesmo da leitura).
+  - `CORTEX_BATCH_DAILY_USD` (padrão `2`; `0` desliga os lotes), `CORTEX_BATCH_MAX_PARTS` (padrão `5000` por lote),
+    `CORTEX_BATCH_MODEL` (padrão `gpt-6-luna`, o mais barato).
 
 ## Deploy
 

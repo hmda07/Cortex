@@ -42,21 +42,21 @@ EXPECTED_OUTPUT_TOKENS = 900
 
 def daily_cap_usd():
     try:
-        return max(0.0, float(os.environ.get("CORTEX_BATCH_DAILY_USD", "5")))
+        return max(0.0, float(os.environ.get("CORTEX_BATCH_DAILY_USD", "2")))
     except ValueError:
         return 0.0
 
 
 def max_parts():
     try:
-        return max(1, min(50000, int(os.environ.get("CORTEX_BATCH_MAX_PARTS", "2000"))))
+        return max(1, min(50000, int(os.environ.get("CORTEX_BATCH_MAX_PARTS", "5000"))))
     except ValueError:
-        return 2000
+        return 5000
 
 
 def batch_model():
-    from cortex.ai import _reading_model
-    return os.environ.get("CORTEX_BATCH_MODEL", "").strip() or _reading_model()
+    # The old backlog is read with the cheapest model (about 10x cheaper than live reading).
+    return os.environ.get("CORTEX_BATCH_MODEL", "").strip() or "gpt-6-luna"
 
 
 def _openai(method, path, payload=None, raw=None, content_type=None, timeout=120):
