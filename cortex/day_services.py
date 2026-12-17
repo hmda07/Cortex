@@ -192,6 +192,10 @@ def sync_monitored(implementation, account):
     return folders, imported
 
 
+# Purposes with their own daily USD caps; they stay out of the live token limit.
+SEPARATE_BUDGET_PURPOSES = {"memory_batch", "attachment_ai", "entity_profile"}
+
+
 def usage_summary(user_id):
     now = utcnow().astimezone(ZONE)
     month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
@@ -203,7 +207,7 @@ def usage_summary(user_id):
     warning = preferences.monthly_warning_usd if preferences else 0
     return {"requests": len(rows), "input": sum(r.input_tokens for r in rows), "output": sum(r.output_tokens for r in rows),
             # Batch reading has its own daily USD cap (CORTEX_BATCH_DAILY_USD); keep it out of the live token limit.
-            "day_tokens": sum(r.input_tokens + r.output_tokens for r in rows if aware(r.created_at) >= day and r.purpose != "memory_batch"),
+            "day_tokens": sum(r.input_tokens + r.output_tokens for r in rows if aware(r.created_at) >= day and r.purpose not in SEPARATE_BUDGET_PURPOSES),
             "estimated_usd": spend, "unknown_costs": sum(r.status == "success" and r.estimated_usd is None for r in rows),
             "failures": sum(r.status == "failed" for r in rows), "warning_usd": warning,
             "warn": bool(warning and spend >= warning * .8),

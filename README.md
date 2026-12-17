@@ -23,6 +23,7 @@ Assistente pessoal privado: lê as caixas de email por IMAP (só leitura), extra
 - `*/5 * * * 1-5` `run_dayprep_scheduled.py` (briefing 06:45–07:15, hora de Luanda)
 - `*/5 * * * *` `assistant_probe_worker.py`
 - `7,22,37,52 * * * *` `read_batch_worker.py` (leitura do histórico em lote, Batch API)
+- `3,18,33,48 * * * *` `cortex_maintenance_worker.py` (anexos lidos pela IA, pessoas e empresas; registo em `data/maintenance.log`)
 
 ## Correio só para conhecimento
 
@@ -51,6 +52,37 @@ O espaço libertado é reutilizado pela base de dados; o ficheiro só encolhe de
   - `CORTEX_BATCH_DAILY_USD` (padrão `1`; `0` desliga os lotes), `CORTEX_BATCH_MAX_PARTS` (padrão `5000` por lote),
     `CORTEX_BATCH_MODEL` (padrão `gpt-6-luna`, o mais barato), `CORTEX_BATCH_PARALLEL` (padrão `3` lotes em curso
     ao mesmo tempo; o worker envia no máximo um lote novo por execução).
+
+## Modelo do briefing
+
+Briefing, focos e assistente usam `gpt-6.2-sol` (variável `OPENAI_MODEL` no `.env` para mudar). Se o fornecedor
+responder que o modelo não existe, o Cortex repete o pedido com `gpt-5.6-sol`. O custo de cada pedido fica
+registado em Dados e consumo.
+
+## Anexos: ler o máximo possível
+
+- Localmente: texto, csv, docx, xlsx, PDF com texto, **ZIP** (lê os ficheiros de dentro) e perfis `.mobileconfig`.
+- Pela IA (`input_image` / `input_file` da Responses API, em Flex): fotografias e digitalizações (jpg, png, gif, webp),
+  PDF digitalizados e formatos antigos (xls, doc, ppt, rtf, odt). O texto devolvido passa a ser lido para a memória
+  como qualquer documento. Até 3 tentativas; erros temporários (429) não contam.
+- Imagens de assinatura (pequenas ou embutidas no HTML) ficam `ignored_inline`; logótipos sem informação `no_content`.
+- O que nada consegue abrir (rar, vídeo, ficheiros acima de 20 MB) fica `unreadable` e **já não bloqueia** a leitura do email.
+- Variáveis: `CORTEX_ATTACHMENT_AI_DAILY_USD` (padrão `0.75`; `0` desliga), `CORTEX_ATTACHMENT_AI_MODEL`
+  (padrão `gpt-6.1-terra`), `CORTEX_ATTACHMENT_AI_TIER` (padrão `flex`).
+
+## Pessoas e empresas
+
+A página **Pessoas e empresas** reúne, por pessoa (endereço de email) e por empresa (domínio), os emails trocados,
+as memórias e os assuntos em aberto. Correio gratuito (gmail, hotmail…) não cria empresa; colegas dos teus domínios
+aparecem como internos; remetentes automáticos (noreply, API) não criam pessoa. Para quem tem pelo menos 3 memórias
+a IA escreve uma ficha curta, renovada no máximo uma vez por semana quando há memórias novas
+(`CORTEX_ENTITY_PROFILE_DAILY_USD`, padrão `0.30`). Memórias iguais (mesmo título e mesma afirmação) são
+arquivadas, guardando qual ficou; restauram-se no arquivo da Memória.
+
+## Resumo semanal
+
+À segunda-feira o briefing da manhã inclui "Cortex — resumo da semana": gasto em IA por tipo, emails lidos e por ler,
+anexos lidos pela IA e regras com falhas.
 
 ## Deploy
 

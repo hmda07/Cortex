@@ -1,0 +1,12 @@
+{% extends 'workspace_base.html' %}{% block title %}Pessoas e empresas · Cortex{% endblock %}{% block content %}
+<style>.pp-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}.pp-card{background:#fff;border:1px solid #dce6ed;border-radius:8px;padding:10px 12px;min-width:0}.pp-card h3{margin:0 0 3px;font-size:14px;overflow-wrap:anywhere}.pp-meta{font-size:12px;color:#61748a;overflow-wrap:anywhere}</style>
+<h1>Pessoas e empresas</h1>
+<p class="cx-muted">Tudo o que o Cortex sabe de cada pessoa e empresa, reunido a partir dos emails trocados, das memórias e dos assuntos em aberto.</p>
+<nav class="cx-tabs"><a href="{{ url_for('people.index') }}" {% if kind=='person' %}aria-current="page"{% endif %}>Pessoas</a><a href="{{ url_for('people.index', tipo='empresas') }}" {% if kind=='company' %}aria-current="page"{% endif %}>Empresas</a></nav>
+<form class="cx-filters" method="get">{% if kind=='company' %}<input type="hidden" name="tipo" value="empresas">{% endif %}<label>Pesquisar<input name="q" value="{{ q }}" placeholder="Nome, email ou domínio"></label><button>Pesquisar</button>{% if q %}<a href="{{ url_for('people.index', tipo='empresas' if kind=='company' else None) }}">Limpar</a>{% endif %}</form>
+<p class="cx-small cx-muted">{{ total }} {{ 'empresas' if kind=='company' else 'pessoas' }}{% if not q and not show_all %} com quem trocaste emails ou com memórias. <a href="{{ url_for('people.index', tipo='empresas' if kind=='company' else None, todos='1') }}">Mostrar também newsletters e avisos automáticos</a>{% endif %}. Mostra até 200, as mais relevantes primeiro.</p>
+{% if not rows %}<div class="cx-empty"><p>{% if not indexed %}O Cortex ainda está a organizar os emails por pessoa e por empresa. Volta daqui a pouco.{% else %}Nada encontrado.{% endif %}</p></div>{% endif %}
+<div class="pp-list">{% for e in rows %}<article class="pp-card"><h3><a href="{{ url_for('people.detail', entity_id=e.id) }}">{{ e.name }}</a></h3>
+<p class="pp-meta">{{ e.key }}{% if e.company_id and companies.get(e.company_id) %} · {{ companies[e.company_id].name }}{% elif e.internal %} · interno{% endif %}</p>
+<p class="pp-meta">{{ e.message_count }} emails · {{ e.memory_count }} memórias{% if e.last_seen %} · último {{ e.last_seen.strftime('%d/%m/%Y') }}{% endif %}{% if e.profile %} · ficha{% endif %}</p></article>{% endfor %}</div>
+{% endblock %}
