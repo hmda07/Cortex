@@ -71,6 +71,13 @@ def create_briefing(user_id: int, kind: str, notify_failure=True) -> Memory:
             except Exception:
                 db.session.rollback()
                 report += "\n\n## Recebimentos por recibos\nResumo indisponível: conferir a regra e a cobertura no separador Regras."
+            try:
+                from cortex.info_read import briefing_section as info_read_briefing
+                section = info_read_briefing(user_id)
+                if section:report += "\n" + section
+            except Exception:
+                db.session.rollback()
+                report += "\n\n## Emails marcados como lidos pelo Cortex\nResumo indisponível: conferir as regras no separador Regras."
         health = account_health(user_id)
         coverage = [f"{item['label']}: {item['state']}; última execução sem erro: {item['last_success']}" for item in health]
         report += "\n\nDados consultados\n" + ("\n".join(coverage) if coverage else "Sem contas ativas.")

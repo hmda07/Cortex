@@ -12,6 +12,7 @@ from cortex.workspace_ui import workspace_bp
 from cortex.mail_actions import mail_actions_bp
 from cortex.operations import operations_bp
 from cortex.receipt_rules import rules_bp
+import cortex.info_read  # noqa: F401  (registers the info-read rule routes and table)
 
 
 def create_app() -> Flask:

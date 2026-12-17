@@ -25,6 +25,10 @@ class OnNoticeRead(db.Model):
     before_flags=db.Column(db.String(500),nullable=False,default='')
     after_flags=db.Column(db.String(500),nullable=False,default='')
 
+class KeepUnread(ValueError):
+    """Valid notice that the owner's rule says to keep unread (e.g. amount at or above the limit)."""
+
+
 def notice(subject):
     text=str(subject or '').strip()
     for kind,pattern in [('issued',r'[^:\r\n]{1,120}\s+API\s*-\s*(ON/\d{4}/[A-Z0-9.-]+)'),('classification',r'[^:\r\n]{1,120}\s*-\s*CLASSIFICA[ÇC][ÃA]O DA ON:\s*(ON/\d{4}/[A-Z0-9.-]+)')]:
@@ -67,6 +71,9 @@ def validated(owner,message,rule,extract=True):
     if any(not parsed.get(k) for k in ['customer','responsible','products']):raise ValueError('notice_fields_missing')
     if parsed.get('currency') not in ('AKZ','EUR','USD') or parsed.get('amount_basis')!='document_total' or not isinstance(parsed.get('amount_minor'),int) or parsed['amount_minor']<0:raise ValueError('notice_total_missing')
     if any(not p.get('code') or not p.get('name') or not p.get('quantity') or not p.get('unit') for p in parsed['products']):raise ValueError('notice_products_missing')
+    # Owner limit: only notices below this AKZ total are marked as read; others stay unread for attention.
+    limit=config.get('maximum_akz_minor')
+    if limit is not None and (parsed['currency']!='AKZ' or parsed['amount_minor']>=int(limit)):raise KeepUnread('above_threshold')
     # Re-register newly extracted PDF details using the existing owner-scoped importer.
     # All evidence must be committed before any IMAP action.
     _,partial=consume(owner,message,active)
@@ -86,18 +93,18 @@ def run(owner,max_messages=20,max_seconds=20):
     from cortex.business_watches import BusinessSource,profiles,profile_token,publish_knowledge
     from cortex.mail_actions import connection,set_seen
     rules=CortexRule.query.filter_by(user_id=owner,kind='on_notice_read',enabled=True).all()
-    totals=dict(checked=0,marked=0,already_read=0,review=0)
+    totals=dict(checked=0,marked=0,already_read=0,review=0,kept=0)
     started=time.monotonic()
     for rule in rules:
         config=json.loads(rule.config_json);rule_id=rule.id
-        prior=exists(select(OnNoticeRead.message_id).where(OnNoticeRead.user_id==owner,OnNoticeRead.message_id==MailMessage.id,or_(OnNoticeRead.state.in_(['marked','already_read']),and_(OnNoticeRead.state=='review',OnNoticeRead.attempted_at>now()-timedelta(hours=24),func.json_extract(OnNoticeRead.evidence_json,'$.review_rule_version')==rule.version),and_(OnNoticeRead.state=='checking',OnNoticeRead.attempted_at>now()-timedelta(minutes=30)))))
+        prior=exists(select(OnNoticeRead.message_id).where(OnNoticeRead.user_id==owner,OnNoticeRead.message_id==MailMessage.id,or_(OnNoticeRead.state.in_(['marked','already_read','kept']),and_(OnNoticeRead.state=='review',OnNoticeRead.attempted_at>now()-timedelta(hours=24),func.json_extract(OnNoticeRead.evidence_json,'$.review_rule_version')==rule.version),and_(OnNoticeRead.state=='checking',OnNoticeRead.attempted_at>now()-timedelta(minutes=30)))))
         ids=[r.id for r in (db.session.query(MailMessage.id).join(MailboxAccount,MailboxAccount.id==MailMessage.mailbox_account_id).join(BusinessSource,and_(BusinessSource.message_id==MailMessage.id,BusinessSource.user_id==owner))
           .filter(MailboxAccount.user_id==owner,MailboxAccount.is_active.is_(True),MailboxAccount.id.in_(config.get('account_ids',[])),MailMessage.folder==MailboxAccount.inbox_folder,BusinessSource.state=='done',BusinessSource.policy_token==profile_token(profiles(owner)),~prior,
             or_(MailMessage.subject.ilike('% API - ON/%'),MailMessage.subject.ilike('%CLASSIFICA% DA ON:%')))
           .order_by(MailMessage.id.desc()).limit(max_messages).all())]
         if not ids:continue
         execution=RuleExecution(user_id=owner,rule_id=rule_id);db.session.add(execution);db.session.commit();execution_id=execution.id
-        result=dict(checked=0,marked=0,already_read=0,review=0);clients={}
+        result=dict(checked=0,marked=0,already_read=0,review=0,kept=0);clients={}
         try:
             for mid in ids:
                 if time.monotonic()-started>=max_seconds:break
@@ -122,6 +129,8 @@ def run(owner,max_messages=20,max_seconds=20):
                     message=MailMessage.query.filter_by(id=mid,mailbox_account_id=aid).one();message.flags=after
                     record=db.session.get(OnNoticeRead,(owner,mid));record.state='already_read' if '\\Seen' in before.split() else 'marked';record.marked_at=now();record.before_flags=before;record.after_flags=after
                     db.session.add(AuditEvent(user_id=owner,event_type='on_notice_marked_read'));db.session.commit();result['already_read' if '\\Seen' in before.split() else 'marked']+=1
+                except KeepUnread as exc:
+                    db.session.rollback();record=db.session.get(OnNoticeRead,(owner,mid));record.state='kept';record.error_code=str(exc)[:120];db.session.commit();result['kept']=result.get('kept',0)+1
                 except Exception as exc:
                     db.session.rollback();record=db.session.get(OnNoticeRead,(owner,mid));record.state='review';record.error_code=str(exc)[:120] if isinstance(exc,ValueError) else type(exc).__name__;details=json.loads(record.evidence_json or '{}');details['review_rule_version']=rule.version;record.evidence_json=json.dumps(details,ensure_ascii=False);db.session.commit();result['review']+=1
             publish_knowledge(owner)

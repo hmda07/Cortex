@@ -24,6 +24,12 @@ Assistente pessoal privado: lê as caixas de email por IMAP (só leitura), extra
 - `*/5 * * * *` `assistant_probe_worker.py`
 - `7,22,37,52 * * * *` `read_batch_worker.py` (leitura do histórico em lote, Batch API)
 
+## Correio só para conhecimento
+
+Na página **Regras** crias regras com remetentes (endereço ou `@dominio`) e frases do assunto.
+Um email da caixa de entrada que cumpra a regra é marcado como lido no servidor, mas só depois
+de o Cortex o ter lido para a memória. O briefing da manhã lista o que foi marcado nas últimas 24 h.
+
 ## Leitura semântica: custos
 
 - Emails recentes (até 7 dias): leitura ao vivo em Flex, limitada pelo orçamento diário de fundo nas preferências.
