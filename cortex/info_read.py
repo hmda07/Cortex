@@ -259,6 +259,56 @@ def briefing_section(owner, hours=24, per_rule=12):
             lines.append(f"- {sender} — {message.subject or '(sem assunto)'}" + (f" → {hint}" if hint else ""))
         if len(rows) > per_rule:
             lines.append(f"- … e mais {len(rows) - per_rule}. Lista completa na regra, no separador Regras.")
-    if lines:
-        lines.append("Só foram marcados emails já lidos pelo Cortex; o conteúdo está na memória.")
+    own_rules = bool(lines)
+    automatic = _automatic_rules_lines(owner, since)
+    if automatic:
+        if not lines:
+            lines += ["", "## Emails marcados como lidos pelo Cortex (últimas 24 h)"]
+        lines += automatic
+    if own_rules:
+        lines.append("As tuas regras só marcam emails já lidos pelo Cortex; o conteúdo está na memória.")
     return "\n".join(lines)
+
+
+def _automatic_rules_lines(owner, since):
+    """The specialised rules (ON notices, receipts, pickups, read receipts) in one short summary."""
+    lines = []
+    try:
+        from cortex.on_notice_read import OnNoticeRead
+        marked = OnNoticeRead.query.filter(OnNoticeRead.user_id == owner, OnNoticeRead.state == "marked", OnNoticeRead.marked_at >= since).all()
+        kept = OnNoticeRead.query.filter(OnNoticeRead.user_id == owner, OnNoticeRead.state == "kept", OnNoticeRead.attempted_at >= since).all()
+        if marked or kept:
+            refs = [json.loads(r.evidence_json or "{}").get("reference") for r in marked]
+            refs = [x for x in refs if x]
+            text = f"**Avisos de ON:** {len(marked)} marcados como lidos após registo"
+            if refs:
+                text += " (" + ", ".join(refs[:12]) + ("…" if len(refs) > 12 else "") + ")"
+            if kept:
+                text += f"; {len(kept)} mantidos por ler por terem valor igual ou acima do limite"
+            lines.append(text + ".")
+    except Exception:
+        db.session.rollback()
+    try:
+        from cortex.receipt_rules import ReceiptMail
+        count = ReceiptMail.query.filter(ReceiptMail.user_id == owner, ReceiptMail.state == "marked", ReceiptMail.marked_at >= since).count()
+        if count:
+            lines.append(f"**Recibos (RC):** {count} marcados como lidos; os valores estão no resumo de recebimentos.")
+    except Exception:
+        db.session.rollback()
+    try:
+        from cortex.pickup_notices import PickupNotice
+        rows = (db.session.query(PickupNotice, MailMessage).join(MailMessage, MailMessage.id == PickupNotice.message_id)
+                .filter(PickupNotice.user_id == owner, PickupNotice.state == "marked", PickupNotice.marked_at >= since).all())
+        if rows:
+            names = [(m.subject or "").replace("RE: ", "").replace("ACESSO DE CLIENTE", "").strip() for _, m in rows]
+            lines.append(f"**Levantamentos (motorista/viatura):** {len(rows)} marcados como lidos" + (" — " + ", ".join(n for n in names[:10] if n) if names else "") + ".")
+    except Exception:
+        db.session.rollback()
+    try:
+        from cortex.read_receipts import ReadReceiptRecord
+        count = ReadReceiptRecord.query.filter(ReadReceiptRecord.user_id == owner, ReadReceiptRecord.state == "confirmed", ReadReceiptRecord.updated_at >= since).count()
+        if count:
+            lines.append(f"**Confirmações de leitura (\"Lida:\"):** {count} marcadas como lidas.")
+    except Exception:
+        db.session.rollback()
+    return lines
