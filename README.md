@@ -30,6 +30,17 @@ Na página **Regras** crias regras com remetentes (endereço ou `@dominio`) e fr
 Um email da caixa de entrada que cumpra a regra é marcado como lido no servidor, mas só depois
 de o Cortex o ter lido para a memória. O briefing da manhã lista o que foi marcado nas últimas 24 h.
 
+A mesma regra pode, em vez disso, **mover para spam** (phishing e lixo): o email vai para a pasta de spam
+da conta, sem ser lido para a memória. Não é apagado e recupera-se na pasta de spam.
+
+## Limpeza noturna do HTML
+
+A regra "Limpeza noturna do HTML dos emails já lidos" retira a cópia HTML dos emails com mais de 30 dias que
+o Cortex já leu, guardando o texto visível (o mesmo que a leitura usou, por isso nada é lido duas vezes).
+Não toca em emails usados por regras de negócio, recibos, avisos de ON, levantamentos ou casos.
+Cron: `30 2 * * * .../python /home/fragonc2/cortex/html_cleanup_worker.py` (registo em `data/html-cleanup.log`).
+O espaço libertado é reutilizado pela base de dados; o ficheiro só encolhe depois de um `VACUUM`.
+
 ## Leitura semântica: custos
 
 - Emails recentes (até 7 dias): leitura ao vivo em Flex, limitada pelo orçamento diário de fundo nas preferências.
@@ -38,7 +49,8 @@ de o Cortex o ter lido para a memória. O briefing da manhã lista o que foi mar
 - Variáveis no `.env` (opcionais):
   - `OPENAI_READING_MODEL` (padrão `gpt-6.1-terra`), `OPENAI_READING_TIER` (padrão `flex`);
   - `CORTEX_BATCH_DAILY_USD` (padrão `1`; `0` desliga os lotes), `CORTEX_BATCH_MAX_PARTS` (padrão `5000` por lote),
-    `CORTEX_BATCH_MODEL` (padrão `gpt-6-luna`, o mais barato).
+    `CORTEX_BATCH_MODEL` (padrão `gpt-6-luna`, o mais barato), `CORTEX_BATCH_PARALLEL` (padrão `3` lotes em curso
+    ao mesmo tempo; o worker envia no máximo um lote novo por execução).
 
 ## Deploy
 

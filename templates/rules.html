@@ -6,9 +6,10 @@
 <p class="rc-counts">{{ total }} regras · {{ counts.verified }} com aplicação verificada · {{ counts.partial }} parciais · {{ counts.blocked }} impedidas · {{ counts.defined }} por conferir · {{ counts.example }} exemplos acordados.</p>
 <form class="rc-search" method="get"><input name="q" aria-label="Pesquisar regras" placeholder="Pesquisar: agenda, pneus, cores…" value="{{ q }}"><select name="state" aria-label="Estado da regra">{% for value,label in [('all','Todos os estados'),('verified','Aplicação verificada'),('defined','Aplicação a conferir'),('partial','Aplicação parcial'),('blocked','Impedidas'),('example','Exemplos acordados')] %}<option value="{{ value }}" {% if state==value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button>Pesquisar</button>{% if q or state!='all' %}<a href="{{ url_for('rules.index') }}">Limpar</a>{% endif %}</form>
 {% with msgs=get_flashed_messages() %}{% for m in msgs %}<p class="cx-panel" role="alert">{{ m }}</p>{% endfor %}{% endwith %}
-<details class="rc-group"><summary>+ Nova regra: marcar como lido o correio só para conhecimento</summary>
+<details class="rc-group"><summary>+ Nova regra: marcar como lido o correio só para conhecimento, ou mover para spam</summary>
 <form method="post" action="{{ url_for('rules.info_read_create') }}" class="rc-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <p class="rc-counts">O Cortex só marca um email como lido depois de o ter lido para a memória. Os emails marcados aparecem resumidos no briefing da manhã.</p>
+<p><label>Ação<br><select name="mode"><option value="read" selected>Marcar como lido, depois de lido para a memória</option><option value="junk">Mover para spam, sem ler (phishing e lixo)</option></select></label></p>
 <p><label>Nome da regra<br><input name="name" maxlength="180" placeholder="Ex.: Avisos automáticos do sistema" style="width:100%;max-width:500px"></label></p>
 <p><label>Remetentes (um por linha; endereço completo ou @dominio)<br><textarea name="senders" rows="3" style="width:100%;max-width:500px" placeholder="noreply@quimicoil.com"></textarea></label></p>
 <p><label>Assunto contém (um por linha; opcional)<br><textarea name="subjects" rows="3" style="width:100%;max-width:500px" placeholder="PAGAMENTO COMPLETO"></textarea></label></p>

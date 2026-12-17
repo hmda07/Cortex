@@ -70,8 +70,8 @@ def flag_text(data):
         if isinstance(raw,bytes) and b'FLAGS (' in raw:return ' '.join(f.decode('ascii',errors='strict') for f in imaplib.ParseFlags(raw))
     raise ValueError('O servidor não confirmou o estado de leitura.')
 
-def set_seen(client,message,seen):
-    """Verify UID + Message-ID before changing only the Seen flag. No expunge."""
+def _verified_flags(client,message):
+    """Select the folder read-write and prove UID + Message-ID still name the same email. Returns its flags."""
     if not message.message_id:raise ValueError('Este email não tem identificação suficiente para alterar a marca com segurança.')
     if client.select(quoted(message.folder),readonly=False)[0]!='OK':raise ValueError('A pasta não permite alterar a marca de leitura.')
     status,data=client.uid('FETCH',str(message.uid),'(UID FLAGS BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])')
@@ -79,7 +79,25 @@ def set_seen(client,message,seen):
     if status!='OK' or len(headers)!=1:raise ValueError('O email já não foi localizado nesta pasta. Sincroniza antes de repetir.')
     found=str(message_from_bytes(headers[0][1]).get('Message-ID','')).strip()
     if found!=message.message_id.strip():raise ValueError('A identificação do email mudou. A marca não foi alterada.')
-    before=flag_text(data)
+    return flag_text(data)
+
+def move_message(client,message,target):
+    """Move one verified email to another folder (e.g. spam). Reversible: the email is moved, never deleted."""
+    _verified_flags(client,message)
+    capabilities={c.upper() if isinstance(c,str) else c.decode().upper() for c in (client.capabilities or ())}
+    if 'MOVE' in capabilities:
+        if client.uid('MOVE',str(message.uid),quoted(target))[0]!='OK':raise ValueError('O servidor recusou mover o email.')
+    else:
+        if client.uid('COPY',str(message.uid),quoted(target))[0]!='OK':raise ValueError('O servidor recusou copiar o email para a pasta de destino.')
+        if client.uid('STORE',str(message.uid),'+FLAGS.SILENT','(\\Deleted)')[0]!='OK':raise ValueError('A cópia foi feita mas o original não foi retirado.')
+        if 'UIDPLUS' in capabilities:client.uid('EXPUNGE',str(message.uid))
+    status,data=client.uid('FETCH',str(message.uid),'(UID FLAGS)')
+    still=[d for d in data or [] if d and isinstance(d,(bytes,tuple))] if status=='OK' else []
+    return 'moved' if not still else 'moved_pending_expunge'
+
+def set_seen(client,message,seen):
+    """Verify UID + Message-ID before changing only the Seen flag. No expunge."""
+    before=_verified_flags(client,message)
     if ('\\Seen' in before.split())!=seen:
         if client.uid('STORE',str(message.uid),'+FLAGS.SILENT' if seen else '-FLAGS.SILENT','(\\Seen)')[0]!='OK':raise ValueError('O servidor recusou alterar a marca de leitura.')
     status,data=client.uid('FETCH',str(message.uid),'(UID FLAGS)')

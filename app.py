@@ -13,6 +13,7 @@ from cortex.mail_actions import mail_actions_bp
 from cortex.operations import operations_bp
 from cortex.receipt_rules import rules_bp
 import cortex.info_read  # noqa: F401  (registers the info-read rule routes and table)
+import cortex.html_cleanup  # noqa: F401  (registers the HTML cleanup rule toggle)
 
 
 def create_app() -> Flask:
