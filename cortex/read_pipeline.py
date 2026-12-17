@@ -336,9 +336,7 @@ def _read_message(record,account,deadline,cache_only=False):
             try:
                 from cortex.ai import _reading_service_tier
                 request=_read_request(message,account,unit,candidates)
-                recent=bool(message.sent_at) and aware(message.sent_at)>=utcnow()-timedelta(days=7)
-                tier=_reading_service_tier(recent)
-                if tier:request['service_tier']=tier
+                if _reading_service_tier():request['service_tier']=_reading_service_tier()
                 raw=_response(request,user_id=account.user_id,purpose='memory')
                 result=_result_from_raw(raw,text)
             except Exception as exc:
