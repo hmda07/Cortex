@@ -307,6 +307,43 @@ def preparation_context(user_id, current_snapshot=None):
                        "custos": usage_summary(user_id)}, ensure_ascii=False)
 
 
+FAILURE_EXPLANATIONS = {
+    "credit_balance_exhausted": ("a conta OpenAI ficou sem saldo.",
+                                 "carregar saldo em platform.openai.com > Settings > Billing e depois carregar em Atualizar preparação no Cortex."),
+    "insufficient_quota": ("a conta OpenAI ficou sem saldo ou sem quota.",
+                           "carregar saldo em platform.openai.com > Settings > Billing e depois carregar em Atualizar preparação no Cortex."),
+    "organization_spend_limit_exceeded": ("foi atingido o limite de gasto mensal definido na OpenAI.",
+                                          "aumentar o limite em platform.openai.com > Settings > Limits."),
+    "project_spend_limit_exceeded": ("foi atingido o limite de gasto do projeto na OpenAI.",
+                                     "aumentar o limite do projeto em platform.openai.com > Settings > Limits."),
+    "organization_usage_limit_exceeded": ("foi atingido o limite de utilização da conta OpenAI.",
+                                          "rever os limites em platform.openai.com > Settings > Limits."),
+    "rate_limit_exceeded": ("a OpenAI recusou temporariamente por excesso de pedidos.",
+                            "nada, por agora: o Cortex volta a tentar até às 07:15. Se não chegar, use Atualizar preparação."),
+    "http_429": ("a OpenAI recusou temporariamente por excesso de pedidos.",
+                 "nada, por agora: o Cortex volta a tentar até às 07:15. Se não chegar, use Atualizar preparação."),
+    "connection_or_timeout": ("a OpenAI não respondeu a tempo.",
+                              "nada, por agora: o Cortex volta a tentar até às 07:15. Se não chegar, use Atualizar preparação."),
+    "api_key_missing": ("a chave da API OpenAI não está configurada no servidor.",
+                        "definir OPENAI_API_KEY no ficheiro .env do Cortex."),
+    "invalid_api_key": ("a chave da API OpenAI foi recusada.",
+                        "criar uma chave nova em platform.openai.com > API keys e atualizar OPENAI_API_KEY no .env."),
+    "model_not_found": ("o modelo configurado não existe ou não está disponível nesta conta.",
+                        "rever OPENAI_MODEL no ficheiro .env do Cortex."),
+}
+
+
+def failure_explanation(error_code):
+    """Plain-language cause and next step for a failed preparation."""
+    if error_code in FAILURE_EXPLANATIONS:
+        return FAILURE_EXPLANATIONS[error_code]
+    if error_code and error_code.startswith("http_5"):
+        return ("o serviço da OpenAI teve uma falha temporária.",
+                "nada, por agora: o Cortex volta a tentar até às 07:15. Se não chegar, use Atualizar preparação.")
+    return ("erro interno do Cortex.",
+            "abrir Cortex > Preparar o dia e, se repetir, verificar data/briefing.log no servidor.")
+
+
 def failure_alert(run):
     """At most one content-free failure notice per owner and local day."""
     from types import SimpleNamespace
@@ -320,7 +357,14 @@ def failure_alert(run):
     if not user:
         return
     try:
-        send_briefing_email(user, SimpleNamespace(title="Cortex — preparação do dia indisponível", body="Não foi possível gerar a preparação do dia. A informação anterior pode estar desatualizada. Abra Cortex > Preparar o dia para consultar o estado do serviço e os assuntos registados. Nenhuma tarefa foi marcada como concluída."))
+        cause, action = failure_explanation(run.error_code)
+        body = ("Não foi possível gerar a preparação do dia.\n\n"
+                f"Causa: {cause}\n"
+                f"O que fazer: {action}\n\n"
+                f"Código técnico: {run.error_code or 'desconhecido'}\n\n"
+                "A informação anterior pode estar desatualizada. Abra Cortex > Preparar o dia para consultar "
+                "o estado do serviço e os assuntos registados. Nenhuma tarefa foi marcada como concluída.")
+        send_briefing_email(user, SimpleNamespace(title="Cortex — preparação do dia indisponível", body=body))
         run.alert_sent_at = utcnow()
         db.session.commit()
     except Exception:

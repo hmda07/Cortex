@@ -1,5 +1,6 @@
 """Private day preparation, with immutable source snapshots and delivery health."""
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from cortex.ai import generate_cortex_report
 from cortex.extensions import db
@@ -71,7 +72,9 @@ def create_briefing(user_id: int, kind: str, notify_failure=True) -> Memory:
         run = db.session.get(DayBriefingRun, run.id)
         run.status, run.completed_at = "failed", utcnow()
         allowed = {"insufficient_quota","rate_limit_exceeded","credit_balance_exhausted","organization_spend_limit_exceeded","project_spend_limit_exceeded","organization_usage_limit_exceeded","connection_or_timeout","http_429","api_incomplete_response","api_empty_text","api_key_missing"}
-        run.error_code = str(exc) if str(exc) in allowed else type(exc).__name__[:80]
+        allowed |= {"invalid_api_key", "model_not_found"}
+        code = str(exc)
+        run.error_code = code if code in allowed or re.fullmatch(r"http_\d{3}", code) else type(exc).__name__[:80]
         db.session.commit()
         if notify_failure:
             failure_alert(run)
