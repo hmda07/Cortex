@@ -22,6 +22,17 @@ Assistente pessoal privado: lê as caixas de email por IMAP (só leitura), extra
 - `5,15,25,35,45,55 * * * *` `CORTEX_SEMANTIC_BACKFILL=1 sync_mail.py`
 - `*/5 * * * 1-5` `run_dayprep_scheduled.py` (briefing 06:45–07:15, hora de Luanda)
 - `*/5 * * * *` `assistant_probe_worker.py`
+- `7,22,37,52 * * * *` `read_batch_worker.py` (leitura do histórico em lote, Batch API)
+
+## Leitura semântica: custos
+
+- Emails recentes (até 7 dias): leitura ao vivo em Flex, limitada pelo orçamento diário de fundo nas preferências.
+- Histórico mais antigo: `read_batch_worker.py` envia lotes à Batch API (metade do preço) e grava as respostas
+  na mesma cache; as memórias e assuntos são criados pelo mesmo código da leitura ao vivo.
+- Variáveis no `.env` (opcionais):
+  - `OPENAI_READING_MODEL` (padrão `gpt-6.1-terra`), `OPENAI_READING_TIER` (padrão `flex`);
+  - `CORTEX_BATCH_DAILY_USD` (padrão `5`; `0` desliga os lotes), `CORTEX_BATCH_MAX_PARTS` (padrão `2000` por lote),
+    `CORTEX_BATCH_MODEL` (padrão: o mesmo da leitura).
 
 ## Deploy
 

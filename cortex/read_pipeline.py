@@ -47,6 +47,28 @@ class CortexReadCache(db.Model):
     __table_args__=(db.UniqueConstraint('user_id','account_id','digest',name='uq_cortex_read_cache'),)
 
 
+class CortexReadBatch(db.Model):
+    """One OpenAI Batch API job that reads old queued parts at the discounted rate."""
+    __tablename__='cortex_read_batches'
+    id=db.Column(db.Integer,primary_key=True)
+    user_id=db.Column(db.Integer,nullable=False,index=True)
+    provider_id=db.Column(db.String(80),nullable=True,unique=True)
+    input_file_id=db.Column(db.String(80),nullable=True)
+    output_file_id=db.Column(db.String(80),nullable=True)
+    error_file_id=db.Column(db.String(80),nullable=True)
+    model=db.Column(db.String(100),nullable=False)
+    # submitted -> collected -> applied; or failed/expired/cancelled (parts go back to the queue).
+    state=db.Column(db.String(24),nullable=False,default='submitted',index=True)
+    part_count=db.Column(db.Integer,nullable=False,default=0)
+    message_ids=db.Column(db.Text,nullable=False,default='[]')
+    applied_upto=db.Column(db.Integer,nullable=False,default=0)
+    estimated_usd=db.Column(db.Float,nullable=True)
+    actual_usd=db.Column(db.Float,nullable=True)
+    error_code=db.Column(db.String(80),nullable=True)
+    created_at=db.Column(db.DateTime(timezone=True),nullable=False,default=utcnow)
+    updated_at=db.Column(db.DateTime(timezone=True),nullable=False,default=utcnow)
+
+
 # Provider is busy (common with Flex): stop this run and retry the same part later.
 TRANSIENT_CODES={'http_429','rate_limit_exceeded','slow_down','http_503'}
 
@@ -268,9 +290,29 @@ def _apply_result(result,message,account,digest,attachment):
     return created
 
 
-def _read_message(record,account,deadline):
+def _read_request(message,account,unit,candidates):
+    """The single Responses API request that reads one part; shared by live and batch reading."""
+    from cortex.ai import _reading_model
+    key,attachment,text,digest=unit
+    return {'model':_reading_model(),'store':False,'max_output_tokens':3000,
+        'text':{'format':{'type':'json_object'}},'input':[{'role':'system','content':PROMPT},
+        {'role':'user','content':json.dumps({'hoje_Angola':local_day().isoformat(),'origem':account.label,
+            'existing_cases':candidates,'source_email_id':message.id,'date':str(message.sent_at),'from':message.sender,'to':message.recipients,
+            'subject':message.subject,'part':key,'attachment':attachment.filename if attachment else None,'text':text},ensure_ascii=False)}]}
+
+
+def _result_from_raw(raw,text):
+    result=_validated_result(raw,text)
+    raw_data=json.loads(raw)
+    result['case_id']=raw_data.get('case_id') if raw_data else None
+    result['case_confidence']=raw_data.get('case_confidence',0)
+    return result
+
+
+def _read_message(record,account,deadline,cache_only=False):
+    """Read every pending part of one email. cache_only applies stored results and never calls the API."""
     from cortex.attachment_text import extract_pending_attachments_for_account
-    from cortex.ai import _response,_model_name
+    from cortex.ai import _response
     message=MailMessage.query.filter_by(id=record.message_id,mailbox_account_id=account.id).first()
     if not message:return 0
     extract_pending_attachments_for_account(account,limit=100,message_ids=[message.id])
@@ -282,25 +324,21 @@ def _read_message(record,account,deadline):
         _legacy_body(message,account,part,unit)
         if part.state=='read':continue
         if part.state=='uncertain':continue  # A timeout may already have been charged; require explicit retry.
+        if part.state=='batched':continue  # Waiting for a Batch API result; never pay twice.
         if part.attempts>=3:continue
         key,attachment,text,digest=unit
         cached=CortexReadCache.query.filter_by(user_id=account.user_id,account_id=account.id,digest=digest).first()
         if not text.strip():result={'memories':[],'followups':[]}
         elif cached:result=json.loads(cached.result_json)
+        elif cache_only:continue
         else:
             part.attempts+=1;db.session.commit()
             try:
-                from cortex.ai import _reading_model,_reading_service_tier
-                request={'model':_reading_model(),'store':False,'max_output_tokens':3000,
-                    'text':{'format':{'type':'json_object'}},'input':[{'role':'system','content':PROMPT},
-                    {'role':'user','content':json.dumps({'hoje_Angola':local_day().isoformat(),'origem':account.label,
-                        'existing_cases':candidates,'source_email_id':message.id,'date':str(message.sent_at),'from':message.sender,'to':message.recipients,
-                        'subject':message.subject,'part':key,'attachment':attachment.filename if attachment else None,'text':text},ensure_ascii=False)}]}
+                from cortex.ai import _reading_service_tier
+                request=_read_request(message,account,unit,candidates)
                 if _reading_service_tier():request['service_tier']=_reading_service_tier()
                 raw=_response(request,user_id=account.user_id,purpose='memory')
-                result=_validated_result(raw,text)
-                result['case_id']=raw_data.get('case_id') if (raw_data:=json.loads(raw)) else None
-                result['case_confidence']=raw_data.get('case_confidence',0)
+                result=_result_from_raw(raw,text)
             except Exception as exc:
                 db.session.rollback()
                 from cortex.learning_controls import PAUSE_CODES
@@ -326,7 +364,8 @@ def process_owner_reads(user_id,max_seconds=90,account_id=None):
         deadline=time.monotonic()+max(1,min(max_seconds,120));created=0
         accounts={a.id:a for a in MailboxAccount.query.filter_by(user_id=user_id,is_active=True).all()}
         q=(db.session.query(CortexReading,MailMessage).join(MailMessage,MailMessage.id==CortexReading.message_id)
-           .filter(CortexReading.user_id==user_id,CortexReading.account_id.in_(accounts),CortexReading.state.in_(['queued','partial'])))
+           .filter(CortexReading.user_id==user_id,CortexReading.account_id.in_(accounts),CortexReading.state.in_(['queued','partial']),
+                   or_(CortexReading.error_code.is_(None),CortexReading.error_code!='batch_pending')))
         if account_id:q=q.filter(CortexReading.account_id==account_id)
         recent=utcnow()-timedelta(days=7)
         # Recent incoming work first; old imported history remains queued, not discarded.
