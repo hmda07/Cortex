@@ -1,0 +1,6 @@
+{% extends 'workspace_base.html' %}{% block title %}Rascunhos · Cortex{% endblock %}{% block content %}
+<h1>Rascunhos</h1><p>Prepara e revê os teus emails. O Cortex guarda rascunhos; o envio fica sempre contigo.</p>
+{% for category,message in get_flashed_messages(with_categories=true) %}<p class="{{ category }}">{{ message }}</p>{% endfor %}
+<form method="post" class="cx-panel"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Conta de origem<select name="account_id" required>{% for account in accounts %}<option value="{{ account.id }}">{{ account.label }} · {{ account.email_address }}</option>{% endfor %}</select></label><button {% if not accounts %}disabled{% endif %}>Novo rascunho</button></form>
+<section class="cx-panel">{% for draft in drafts %}<article class="cx-row"><p>{{ cortex_origin_badge(draft.account_id) }} <a class="cx-title" href="{{ url_for('mail_actions.draft',ident=draft.id) }}">{{ draft.subject or '(sem assunto)' }}</a></p><p class="cx-small">{{ draft.recipients or 'Destinatário por indicar' }} · {{ 'Guardado no correio · não enviado' if draft.state=='published' else 'Por confirmar no correio' if draft.state in ['unknown','publishing'] else 'No Cortex · por rever' }}</p></article>{% else %}<p>Ainda não tens rascunhos preparados no Cortex.</p>{% endfor %}</section>
+{% endblock %}

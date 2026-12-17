@@ -1,0 +1,13 @@
+{% extends 'workspace_base.html' %}{% block content %}
+<h1>Registos de processamento</h1>
+<p>As notas originais ficam no histórico do assunto. Aqui podes consultar a gravação, o início e o resultado de cada processamento.</p>
+<table><thead><tr><th>Entrada (UTC)</th><th>Estado</th><th>Registo</th></tr></thead><tbody>
+{% for op in operations.items %}<tr><td>{{ op.created_at.strftime('%d/%m/%Y %H:%M:%S') }}</td><td>{{ {'queued':'Guardada · em fila','running':'A processar','done':'Concluída','review':'Requer revisão'}.get(op.state,op.state) }}</td><td><a href="{{ url_for('operations.detail',ident=op.id) }}">Ver etapas e resultado</a></td></tr>{% else %}<tr><td colspan="3">Ainda não existem operações registadas.</td></tr>{% endfor %}</tbody></table>
+{% if operations.has_prev %}<a href="{{ url_for('operations.logs',page=operations.prev_num) }}">Anteriores</a>{% endif %}
+{% if operations.has_next %}<a href="{{ url_for('operations.logs',page=operations.next_num) }}">Mais antigas</a>{% endif %}
+<p><a href="{{ url_for('workspace.activity') }}">Consultar a restante atividade do Cortex</a></p>
+<details><summary>Tempo das últimas gravações e operações</summary>
+<p>Regista apenas a operação, a hora, a duração e o resultado. Não guarda passwords nem o conteúdo dos formulários neste registo.</p>
+<table><thead><tr><th>Data / hora (UTC)</th><th>Operação</th><th>Duração</th><th>Resultado</th></tr></thead><tbody>
+{% for r in requests %}<tr><td>{{ r.at.strftime('%d/%m/%Y %H:%M:%S') }}</td><td>{{ r.endpoint }}</td><td>{{ r.elapsed_ms }} ms</td><td>{{ r.status }}</td></tr>{% else %}<tr><td colspan="4">Ainda não existem gravações registadas.</td></tr>{% endfor %}</tbody></table></details>
+{% endblock %}

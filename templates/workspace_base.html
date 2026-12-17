@@ -1,0 +1,4 @@
+<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{% block title %}Cortex{% endblock %}</title></head><body class="cx-app">
+{% include 'workspace_sidebar.html' %}<main id="cx-content" class="cx-page">
+{% for category,message in get_flashed_messages(with_categories=true) %}<div class="{{ category }}" role="status">{{ message }}</div>{% endfor %}
+{% include 'origin_selector.html' %}{% block content %}{% endblock %}</main></body></html>

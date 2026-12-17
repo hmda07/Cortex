@@ -1,0 +1,132 @@
+<style>
+body.cx-app{margin:0!important;max-width:none!important;padding:0 0 0 248px!important;background:#f4f6f8;color:#20323c;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:1.55}.cx-sidebar{box-sizing:border-box;position:fixed;inset:0 auto 0 0;width:248px;background:#132e37;color:#cfdfdf;padding:30px 18px 20px;display:flex;flex-direction:column;z-index:20;overflow-y:auto}.cx-brand{font-size:25px;letter-spacing:.13em;color:#fff;font-weight:750;padding:0 14px}.cx-private{font-size:12px;color:#a5c2c2;margin:3px 14px 32px}.cx-sidebar nav{display:flex!important;flex-direction:column;gap:5px!important;margin:0!important}.cx-sidebar a{box-sizing:border-box;display:flex;align-items:center;gap:13px;color:#d2e1e1!important;text-decoration:none!important;font-size:14px;font-weight:550;padding:11px 14px;border-radius:8px}.cx-sidebar a:hover,.cx-sidebar a[aria-current=page]{background:#28505a;color:#fff!important}.cx-icon{width:21px;text-align:center;font-size:18px;line-height:1}.cx-nav-label{font-size:10px;text-transform:uppercase;letter-spacing:.12em;margin:25px 14px 8px;color:#97b3b7}.cx-bottom{margin-top:auto;padding-top:36px}.cx-bottom small{display:block;margin:10px 14px;color:#a9c0c4;overflow-wrap:anywhere;font-size:11px}.cx-sidebar button{width:100%;background:transparent!important;color:#d2e1e1!important;border:1px solid #3e5b63!important;padding:9px!important;font-size:12px!important;box-shadow:none!important;border-radius:8px;cursor:pointer}.cx-legacy{padding:28px 30px;min-width:0}.cx-legacy>main{padding-top:0}.cx-skip{position:fixed;top:-80px;left:260px;background:#fff;padding:10px;z-index:99}.cx-skip:focus{top:10px}
+.cx-page{max-width:1280px;padding:36px 42px 64px;margin:auto;box-sizing:border-box}.cx-page *{box-sizing:border-box}.cx-page a{color:#14706b;text-decoration:none}.cx-page a:hover{text-decoration:underline}.cx-page h1{font-size:32px;letter-spacing:-.04em;line-height:1.2;margin:8px 0 10px}.cx-page h2{font-size:18px;margin:0 0 15px}.cx-page h3{font-size:16px;line-height:1.4;margin:8px 0}.cx-page p{margin:8px 0}.cx-eyebrow{font-size:11px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:#5c7b80}.cx-muted{color:#647781}.cx-small{font-size:12px}.cx-header{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:30px}.cx-btn,.cx-page button{display:inline-block;padding:10px 16px;border:1px solid #176b64;border-radius:8px;background:#176b64;color:#fff!important;text-decoration:none!important;font:600 13px system-ui;cursor:pointer}.cx-btn.secondary,.cx-page button.secondary{background:#fff;color:#28565a!important;border-color:#ccdbdd}.cx-panel{background:#fff;border:1px solid #e0e7e9;border-radius:12px;padding:24px;margin-bottom:22px}.cx-panel-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}.cx-panel-head h2{margin:0}.cx-cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px}.cx-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:22px 0}.cx-stat{background:#fff;padding:18px 20px;border:1px solid #e0e7e9;border-radius:10px;color:#647781!important;font-size:12px}.cx-stat strong{display:block;color:#20323c;font-size:26px;line-height:1.2;margin:6px 0}.cx-focus-list{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cx-focus-list li{border:1px solid #dce7e5;border-left:3px solid #2a877b;border-radius:9px;padding:16px}.cx-focus-list .cx-num{font-size:11px;color:#14706b;font-weight:700}.cx-empty{border:1px dashed #cad7d9;border-radius:10px;padding:24px;color:#647781}.cx-empty p{max-width:650px}.cx-row{padding:17px 0;border-top:1px solid #e9edef}.cx-row:first-child{border-top:0;padding-top:0}.cx-row:last-child{padding-bottom:0}.cx-title{color:#20323c!important;font-weight:650;font-size:15px}.cx-tag{display:inline-block;padding:3px 8px;border-radius:5px;background:#edf4f3;color:#325f59;font-size:11px;font-weight:600}.cx-tag.unconfirmed,.cx-tag.deferred{background:#f8f0de;color:#846b2f}.cx-tag.completed{background:#e9f3e9;color:#3b703b}.cx-tags{display:flex;gap:7px;flex-wrap:wrap}.cx-notice,.cx-page .error,.cx-page .success{padding:12px 16px;border-radius:8px;margin:14px 0;background:#fff3de;color:#775b26;border:1px solid #edd9ac}.cx-page .success{background:#e8f4ee;color:#276149;border-color:#d2e6db}.cx-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:22px 0}.cx-tabs a{padding:8px 12px;background:#fff;border:1px solid #dce4e6;border-radius:7px;color:#4b6670;font-size:12px}.cx-tabs a[aria-current=page]{background:#163b43;border-color:#163b43;color:#fff}.cx-filters{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:20px 0}.cx-filters label{flex:1;min-width:130px;font-size:12px;color:#526d75}.cx-page input,.cx-page select,.cx-page textarea{display:block;width:100%;max-width:100%;padding:10px;border:1px solid #cddbdd;border-radius:7px;background:#fff;font:inherit;color:#20323c;margin-top:5px}.cx-page textarea{resize:vertical}.cx-page label{display:block;margin-bottom:12px;font-size:13px}.cx-actions{display:flex;gap:9px;flex-wrap:wrap;margin:15px 0}.cx-actions form{margin:0}.cx-history{border-left:2px solid #d8e4e2;padding-left:18px;margin:15px 0}.cx-pagination{display:flex;justify-content:space-between;align-items:center;gap:15px;margin:24px 0;font-size:13px}.cx-table-scroll{overflow-x:auto}.cx-page table{width:100%;border-collapse:collapse;font-size:13px}.cx-page th{text-align:left;color:#647781;font-size:11px;text-transform:uppercase;letter-spacing:.04em}.cx-page td,.cx-page th{padding:14px 10px;border-bottom:1px solid #e8edef;vertical-align:top}.cx-page details{border-top:1px solid #e1e8e9;padding-top:16px;margin-top:20px}.cx-page summary{font-weight:650;cursor:pointer}.cx-source{overflow-wrap:anywhere}.cx-back{font-size:12px}.cx-note{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:1100px){.cx-page{padding:28px 24px}.cx-cols{grid-template-columns:1fr}.cx-stats{grid-template-columns:repeat(2,1fr)}.cx-legacy .heading,.cx-legacy .row{grid-template-columns:22px minmax(110px,1fr) minmax(180px,2fr) 100px 60px}.cx-legacy .layout{grid-template-columns:160px minmax(0,1fr)}}
+@media(max-width:760px){body.cx-app{padding:0!important}.cx-sidebar{position:relative;width:auto;padding:18px 16px}.cx-brand{font-size:19px;padding:0}.cx-private{margin:0 0 15px}.cx-sidebar nav{flex-direction:row!important;flex-wrap:wrap;gap:5px!important}.cx-sidebar a{padding:8px 10px;font-size:12px}.cx-sidebar .cx-nav-label,.cx-bottom small{display:none}.cx-sidebar .cx-bottom{padding:0;margin:14px 0 0}.cx-bottom form{max-width:90px}.cx-page{padding:24px 16px}.cx-header{align-items:flex-start;flex-direction:column;gap:10px}.cx-focus-list{grid-template-columns:1fr}.cx-legacy{padding:20px 14px;overflow-x:auto}.cx-skip{left:10px}.cx-filters{gap:8px}.cx-filters label{min-width:120px}.cx-page h1{font-size:28px}}
+/* Compact workspace: preserve content and actions, reduce empty space. */
+body.cx-app{font-size:14px;line-height:1.4}
+.cx-sidebar{padding:20px 12px 12px}
+.cx-brand{font-size:22px;padding:0 10px}
+.cx-private{margin:3px 10px 20px}
+.cx-sidebar a{padding:8px 10px;gap:9px;min-height:36px}
+.cx-sidebar nav{gap:3px!important}
+.cx-nav-label{margin:18px 10px 6px}
+.cx-bottom{padding-top:18px}
+.cx-page{max-width:1600px;padding:18px 22px 24px}
+.cx-page h1{font-size:26px;margin:3px 0 5px}
+.cx-page h2{font-size:16px;margin-bottom:9px}
+.cx-page h3{font-size:14px;margin:5px 0}
+.cx-page p{margin:5px 0}
+.cx-header{gap:12px;margin-bottom:16px}
+.cx-panel{padding:14px;margin-bottom:12px;border-radius:9px}
+.cx-panel-head{gap:10px;margin-bottom:9px}
+.cx-cols{gap:12px}
+.cx-stats{gap:10px;margin:12px 0}
+.cx-stat{padding:10px 14px}
+.cx-stat strong{font-size:23px;margin:3px 0}
+.cx-btn,.cx-page button{padding:7px 12px;min-height:32px}
+.cx-focus-list{gap:9px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.cx-focus-list li{padding:11px}
+.cx-empty{padding:12px}
+.cx-empty p{max-width:none}
+.cx-row{padding:9px 0}
+.cx-title{font-size:14px}
+.cx-tag{padding:2px 6px}
+.cx-tags{gap:5px}
+.cx-notice,.cx-page .error,.cx-page .success{padding:9px 12px;margin:9px 0}
+.cx-tabs{gap:5px;margin:12px 0}
+.cx-tabs a{padding:6px 9px;min-height:30px}
+.cx-filters{gap:9px;margin:12px 0}
+.cx-page input,.cx-page select,.cx-page textarea{padding:7px;margin-top:3px}
+.cx-page label{margin-bottom:8px}
+.cx-actions{gap:7px;margin:10px 0}
+.cx-history{padding-left:12px;margin:10px 0}
+.cx-pagination{margin:14px 0}
+.cx-page td,.cx-page th{padding:8px}
+.cx-page details{padding-top:10px;margin-top:12px}
+.cx-legacy{padding:16px 20px}
+/* Agenda uses the full available width and compact calendar cells. */
+.agenda-wrap{max-width:none;padding:0}
+.ag-top{margin-bottom:12px;gap:10px}
+.ag-top h1{font-size:26px}
+.ag-hint{font-size:12px;line-height:1.4;margin-top:5px}
+.ag-layout{grid-template-columns:minmax(0,1fr) 290px;gap:12px;align-items:start}
+.ag-card{padding:13px;border-radius:9px}
+.ag-card h2{font-size:17px;margin:4px 0 10px}
+.ag-nav{gap:8px;margin-bottom:9px}
+.ag-nav h2{font-size:19px;margin:0}
+.ag-button{padding:6px 10px;min-height:32px;font-size:13px}
+.ag-jump{margin:8px 0;gap:7px;font-size:13px}
+.ag-jump input{padding:5px 7px;min-height:32px}
+.ag-calendar th{padding:5px 2px}
+.ag-calendar td{height:clamp(48px,calc((100dvh - 270px)/6),72px);padding:3px;vertical-align:top}
+.ag-date{min-height:23px;padding:2px 4px;font-size:13px}
+.ag-chip{font-size:11px;line-height:1.3;margin:3px 0;padding:2px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ag-legend{margin-top:8px}
+.ag-day-head{margin-top:12px;padding-top:10px}
+.ag-entry{padding:10px 0;gap:10px}
+.ag-entry h3{font-size:14px;margin-bottom:5px}
+.ag-notes{margin:5px 0 8px;line-height:1.4}
+.ag-empty{padding:6px 0;margin:6px 0;font-size:13px}
+.ag-form label{margin-top:9px;font-size:13px}
+.ag-form input,.ag-form select,.ag-form textarea{padding:7px;margin:4px 0;font-size:13px}
+.ag-form textarea{min-height:52px;height:52px;resize:vertical}
+.ag-form button{margin-top:9px}
+.ag-message{padding:8px 12px;margin-bottom:10px}
+@media(min-width:761px){body.cx-app{padding-left:208px!important}.cx-sidebar{width:208px}.cx-skip{left:220px}}
+@media(min-width:1000px){.cx-cols{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.ag-layout{grid-template-columns:minmax(0,1fr) 290px}}
+@media(min-width:1200px){
+  #cx-content.cx-page:has(>.cx-focus-surface){display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;align-items:start}
+  #cx-content:has(>.cx-focus-surface)>.cx-header,#cx-content:has(>.cx-focus-surface)>.cx-stats{grid-column:1/-1;margin:0}
+  #cx-content>.cx-focus-surface,#cx-content:has(>.cx-focus-surface)>.cx-cols{display:contents}
+  #cx-content>.cx-focus-surface>.cx-panel:first-child{grid-column:span 8}
+  #cx-content>.cx-focus-surface>.cx-panel:last-child{grid-column:span 4}
+  #cx-content:has(>.cx-focus-surface)>.cx-cols>.cx-panel,#cx-content:has(>.cx-focus-surface)>.cx-panel{grid-column:span 4}
+  #cx-content:has(>.cx-focus-surface) .cx-panel{margin-bottom:0}
+  #cx-content:has(>.cx-focus-surface) .cx-cols .cx-row{display:flex;flex-wrap:wrap;gap:3px 6px;padding:7px 0}
+  #cx-content:has(>.cx-focus-surface) .cx-cols .cx-row>.cx-title{flex:0 0 100%}
+  #cx-content:has(>.cx-focus-surface) .cx-cols .cx-row>p{margin:0}
+}
+@media(max-width:999px){.ag-layout{grid-template-columns:1fr}.cx-page{padding:16px}.cx-stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:760px){.cx-sidebar{padding:12px}.cx-private{margin:2px 0 10px}.cx-sidebar a{min-height:34px}.cx-legacy{padding:12px}.cx-page{padding:14px}.cx-header{gap:8px;margin-bottom:12px}.cx-page h1{font-size:24px}.cx-panel{padding:12px}.cx-focus-list{grid-template-columns:1fr}.cx-bottom{padding-top:0}.cx-bottom form{max-width:90px}.agenda-wrap{padding:0}.ag-calendar td{height:52px}.ag-calendar .ag-date{min-height:29px}.ag-chip{display:none}.ag-card{padding:10px}}
+
+/* Selected day beside calendar; keep the creation form available. */
+.agenda-wrap{max-width:1600px}
+.ag-day-list>.ag-selected-date{margin-bottom:12px}
+.ag-day-list .ag-entry-time{width:70px}
+.ag-day-list .ag-entry>div:last-child{min-width:0;flex:1}
+.ag-day-list .ag-entry h3{overflow-wrap:anywhere}
+.ag-day-list .ag-entry:first-of-type{margin-top:12px}
+@media(min-width:1250px){.ag-layout.month{grid-template-columns:minmax(320px,520px) minmax(260px,1fr) 270px}}
+@media(min-width:1000px) and (max-width:1249px){
+ .ag-layout.month{grid-template-columns:minmax(330px,1fr) 300px}
+ .ag-layout.month>.ag-calendar-panel{grid-column:1;grid-row:1/span 2}
+ .ag-layout.month>.ag-day-list{grid-column:2;grid-row:1}
+ .ag-layout.month>aside{grid-column:2;grid-row:2}
+}
+@media(max-width:999px){.ag-layout.month{grid-template-columns:1fr}}
+
+</style>
+<a class="cx-skip" href="#cx-content">Saltar para o conteúdo</a>
+<aside class="cx-sidebar" aria-label="Acessos Cortex">
+<div class="cx-brand">CORTEX</div><p class="cx-private">O teu espaço privado</p>
+{% set current = active_nav|default('prepare' if request.endpoint == 'dayprep.prepare' else 'agenda' if request.endpoint == 'main.agenda' else 'mail' if request.endpoint in ['main.mailbox','main.mail_message','main.manage_mailboxes'] else 'memory' if request.endpoint.startswith('memories.') else 'assistant' if request.endpoint == 'main.assistant_chat' else 'settings') %}
+<nav aria-label="Navegação principal">
+{% for key,icon,label,endpoint in [('today','◫','Hoje','main.home'),('prepare','☀','Preparar o dia','dayprep.prepare'),('waiting','◷','A aguardar','workspace.waiting'),('matters','☷','Assuntos','workspace.matters'),('mail','✉','Correio','main.mailbox'),('drafts','✎','Rascunhos','mail_actions.drafts'),('agenda','▦','Agenda','main.agenda'),('memory','▤','Memória','memories.index'),('assistant','◇',cortex_person_name(),'assistant_probe.conversation')] %}
+<a href="{{ url_for(endpoint) }}" {% if current==key %}aria-current="page"{% endif %}><span class="cx-icon" aria-hidden="true">{{ icon }}</span>{{ label }}</a>{% endfor %}
+</nav><p class="cx-nav-label">O teu espaço</p><nav aria-label="Gestão do espaço">
+<a href="{{ url_for('rules.index') }}" {% if current=='rules' %}aria-current="page"{% endif %}><span class="cx-icon" aria-hidden="true">≡</span>Regras</a>
+<a href="{{ url_for('operations.logs') }}"><span class="cx-icon" aria-hidden="true">↳</span>Registos</a>
+<a href="{{ url_for('workspace.activity') }}" {% if current=='activity' %}aria-current="page"{% endif %}><span class="cx-icon" aria-hidden="true">↺</span>Atividade</a>
+<a href="{{ url_for('workspace.settings') }}" {% if current=='settings' %}aria-current="page"{% endif %}><span class="cx-icon" aria-hidden="true">⚙</span>Definições</a></nav>
+<div class="cx-bottom"><small>Sessão de {{ current_user.email }}</small><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Sair</button></form></div></aside>
+
+<style>
+.cx-app .cx-origin{display:inline-flex;align-items:center;gap:6px;color:var(--origin-color,#64748b)!important;background:#fff;font-weight:650;border-radius:5px;padding:2px 5px;vertical-align:baseline;line-height:1.4}
+.cx-app .cx-origin:before{content:"";width:9px;height:9px;border-radius:50%;flex-shrink:0;background:var(--origin-color,#64748b)}
+.cx-app .cx-focus-list li[data-origin-id]{border-left-color:var(--origin-color,#64748b)}
+</style>
+
+<style>.cx-operation-status{font-size:12px;padding:7px 10px;background:#edf6f4;border-radius:6px;margin:6px 0}.cx-operation-status a{margin-left:8px}.sx-save-status{display:block;font-size:12px;margin:5px 0}</style>
+<div id="cx-operation-status" class="cx-operation-status" role="status" data-status-url="{{ url_for('operations.status') }}" data-logs-url="{{ url_for('operations.logs') }}">Atualizações: prontas a guardar. <a href="{{ url_for('operations.logs') }}">Ver registos</a></div>
+<script src="{{ url_for('static',filename='cortex-operations.js') }}" defer></script>

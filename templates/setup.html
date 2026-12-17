@@ -1,0 +1,4 @@
+<!doctype html>
+<html lang="pt"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Configurar · Cortex</title>
+<style>body{font-family:system-ui;max-width:440px;margin:5rem auto;padding:0 1rem}input,button{font:inherit;padding:.65rem;width:100%;box-sizing:border-box;margin:.35rem 0 1rem}.error{color:#9b1c1c}</style>
+<body><main><h1>Criar acesso de administrador</h1>{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>E-mail<input name="email" type="email" autocomplete="email" required></label><label>Palavra-passe<input name="password" type="password" autocomplete="new-password" required minlength="16"></label><label>Confirmar palavra-passe<input name="confirmation" type="password" autocomplete="new-password" required minlength="16"></label><button>Criar conta</button></form></main></body></html>

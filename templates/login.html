@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt">
+<head><meta charset="utf-8">
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar - Cortex</title>
+  <style>
+    :root { --ink:#10233f; --teal:#0f766e; --muted:#64748b; }
+    * { box-sizing:border-box; }
+    body { min-height:100vh; margin:0; display:grid; place-items:center; padding:24px; font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); background:linear-gradient(120deg,rgba(4,23,38,.82),rgba(9,55,69,.48)),url('/cortex/static/cortex-login-background.png') center/cover no-repeat,#10233f; }
+    main { width:min(100%,440px); padding:42px; background:rgba(255,255,255,.94); border:1px solid rgba(255,255,255,.52); border-radius:22px; box-shadow:0 24px 70px rgba(0,0,0,.28); }
+    main:before { content:""; display:block; width:44px; height:6px; margin-bottom:24px; border-radius:6px; background:linear-gradient(90deg,var(--teal),#45b6aa); }
+    h1 { margin:0 0 8px; font-size:2.1rem; letter-spacing:-.05em; }
+    p { color:var(--muted); line-height:1.55; margin:0 0 27px; }
+    label { display:block; margin:0 0 17px; font-size:.9rem; font-weight:700; }
+    input { width:100%; margin-top:7px; padding:13px 14px; border:1px solid #d7e1ea; border-radius:10px; font:inherit; color:var(--ink); outline:0; }
+    input:focus { border-color:var(--teal); box-shadow:0 0 0 4px rgba(15,118,110,.12); }
+    button { width:100%; padding:14px; border:0; border-radius:10px; background:var(--teal); color:#fff; font:700 1rem inherit; cursor:pointer; }
+    button:hover { background:#095d57; }
+    .error { padding:11px 13px; border-radius:9px; background:#fff2f2; border:1px solid #f3caca; color:#9b1c1c; }
+    @media (max-width:500px) { main { padding:30px 24px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Cortex</h1>
+    <p>A sua memoria privada, organizada e sempre acessivel.</p>
+    {% if error %}
+      <p class="error" role="alert">{{ error }}</p>
+    {% endif %}
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>E-mail<input name="email" type="email" autocomplete="email" required></label>
+      <label>Palavra-passe<input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Entrar no Cortex</button>
+    </form>
+  </main>
+</body>
+</html>

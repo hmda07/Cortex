@@ -1,0 +1,23 @@
+{% extends 'workspace_base.html' %}
+{% block title %}Teste em segundo plano · Cortex{% endblock %}
+{% block content %}
+<h1>Teste em segundo plano</h1>
+<p>Confirma que o Cortex consegue guardar um pedido e concluí-lo no servidor, sem depender desta página.</p>
+<p>Este teste usa apenas uma amostra fictícia. Não consulta emails nem faz chamadas à inteligência artificial.</p>
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="submission_id" value="{{ submission_id }}">
+<button type="submit">Guardar pedido de teste</button>
+</form>
+<p>Depois de guardar, podes sair desta página. O servidor verifica os pedidos a cada cinco minutos. Volta mais tarde e escolhe Atualizar estado.</p>
+<p><a href="{{ url_for('assistant_probe.index') }}">Atualizar estado</a> · <a href="{{ url_for('main.assistant_chat') }}">Voltar ao assistente</a></p>
+{% for row in rows %}
+<article style="border:1px solid #dce5e8;border-radius:12px;padding:16px;margin:16px 0">
+<h2>{{ 'Concluído' if row.state == 'done' else 'A aguardar processamento' }}</h2>
+<p>Guardado: <time datetime="{{ row.submitted_label }}">{{ row.submitted_label }}</time> (UTC)</p>
+<p>Amostra fictícia: <strong>{{ row.sample }}</strong></p>
+{% if row.result %}<p>{{ row.result }}</p><p>Concluído: <time datetime="{{ row.finished_label }}">{{ row.finished_label }}</time> (UTC)</p>{% endif %}
+</article>
+{% else %}<p>Ainda não há pedidos de teste nesta conta.</p>{% endfor %}
+<p>Este ensaio valida apenas a fila e a execução agendada. O WhatsApp e a pesquisa na internet ainda não estão ligados.</p>
+{% endblock %}

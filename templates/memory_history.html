@@ -1,0 +1,6 @@
+{% extends "workspace_base.html" %}{% block content %}
+<p><a href="{{ url_for('memories.index') }}">← Memórias</a></p><h1>{{ memory.title }}</h1>
+<p>{{ 'Arquivada' if memory.is_archived else 'Ativa' }} · O arquivo preserva o conhecimento e permite restaurá-lo.</p>
+<h2>Versão atual</h2><p style="white-space:pre-wrap">{{ memory.body }}</p>
+<h2>Versões anteriores</h2>{% for r in revisions %}<details><summary>{{ r.at.strftime('%d/%m/%Y %H:%M') }} UTC · {{ r.title }}</summary><p style="white-space:pre-wrap">{{ r.body }}</p><p>{{ r.tags }}</p></details>{% else %}<p>Ainda não há alterações registadas desde a ativação do histórico.</p>{% endfor %}
+{% endblock %}

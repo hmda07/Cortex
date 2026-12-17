@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt">
+
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Correio · Cortex</title>
+<style>
+body{font-family:Segoe UI,system-ui,sans-serif;max-width:1280px;margin:1rem auto;padding:0 1rem;color:#172b4d;font-size:13px}
+a{color:inherit;text-decoration:none}.account-switch{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto}.account-switch a{padding:6px 10px;border:1px solid #cbd7e5;border-radius:8px;color:#355372;font-weight:600}.account-switch a:hover,.account-switch a.active{background:#0f766e;color:#fff;border-color:#0f766e}
+.top,.tools{display:flex;align-items:center;gap:1rem;margin-bottom:.7rem}
+.top h1{font-size:20px;margin:0}
+.layout{display:grid;grid-template-columns:205px minmax(0,1fr);gap:12px}
+.folders{border-right:1px solid #d6dce5}.folder{display:block;padding:6px 9px}
+.folder.active,.folder:hover,.filter.active{background:#e8f1fb;color:#005a9e;font-weight:600}
+.mailbox{border-top:2px solid #2b78c5}
+.heading,.row{display:grid;grid-template-columns:28px minmax(150px,1.1fr) minmax(260px,2.2fr) 145px 150px;align-items:center;gap:8px}
+.heading{height:30px;border-bottom:1px solid #b9c6d4;color:#53657d}.row{min-height:29px;border-bottom:1px solid #e1e6ec;color:#004a8b}
+.row{font-weight:400}.row strong{font-weight:inherit}.row.unread{font-weight:700}.row:hover{background:#eaf4ff}.row strong,.subject{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{color:#52657d;font-size:12px}.marker{color:#0078d4;text-align:center}.filter,button{padding:4px 8px;font:inherit}.empty{padding:1.5rem;color:#52657d}
+</style>
+<body class="cx-app">{% include "workspace_sidebar.html" %}<div id="cx-content" class="cx-legacy">
+<div class="top">
+  <a href="{{ url_for('main.home') }}">← Cortex</a><h1>Correio</h1><a href="{{ url_for('mail_actions.drafts') }}">Rascunhos →</a><a href="{{ url_for('main.manage_mailboxes') }}">Gerir contas</a>
+  {% if account %}
+  <nav class="account-switch" aria-label="Escolher caixa de correio">
+    {% for item in accounts %}<a class="{% if item.id == account.id %}active{% endif %}" href="{{ url_for('main.mailbox', account=item.id) }}">{{ cortex_origin_badge(item.id) }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+</div>
+{% if account %}
+<div class="tools"><a class="filter" href="/cortex/memories">Progresso da leitura na Memória →</a><span class="meta">Negrito = por ler no teu correio. A coluna «Leitura pelo Cortex» indica a análise para memória.</span></div>
+{% for category,message in get_flashed_messages(with_categories=true) %}<p class="{{ category }}">{{ message }}</p>{% endfor %}
+<div class="tools"><form method="post" action="{{ url_for('main.refresh_mail_status') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="account" value="{{ account.id }}"><input type="hidden" name="folder" value="{{ selected_folder }}"><button>Atualizar marcas do correio</button></form><span class="meta">Marcas IMAP: {{ flag_sync.last_success }}{% if flag_sync.state!='confirmed' %} · algumas marcas ainda por confirmar{% endif %}. Atualizam também na sincronização habitual, sem IA.</span></div>
+<div class="layout"><aside class="folders">{% for folder in folders %}<a class="folder {% if folder.remote_name == selected_folder %}active{% endif %}" href="{{ url_for('main.mailbox',account=account.id,folder=folder.remote_name) }}">{{ folder.display_name }}</a>{% endfor %}</aside>
+<main class="mailbox"><form method="post" action="{{ url_for('mail_actions.prepare_read') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="tools"><button name="seen" value="1">Marcar selecionados como lidos</button><button name="seen" value="0" class="secondary">Marcar como não lidos</button><span class="meta">Até 20 emails · revês a seleção antes de aplicar.</span></div><div class="heading"><span></span><span>De</span><span>Assunto</span><span>Recebido</span><span>Leitura pelo Cortex</span></div>
+{% for message in messages %}{% set reading=cortex_mail_state(message) %}<div class="row {{ 'unread' if message.is_unread else '' }}"><label style="margin:0"><input style="width:auto" type="checkbox" name="message_id" value="{{ message.id }}" aria-label="Selecionar {{ message.subject or 'email' }}"></label><a style="display:contents;color:inherit;text-decoration:none" href="{{ url_for('main.mail_message',message_id=message.id) }}"><strong>{{ message.sender or 'Remetente desconhecido' }}</strong><span class="subject">{{ message.subject or '(sem assunto)' }}</span><span class="meta">{{ message.sent_at or message.created_at }}</span><span class="meta" title="{{ reading.detail }}">{{ reading.label }}</span></a></div>
+{% else %}<p class="empty">Não existem mensagens neste filtro.</p>{% endfor %}</form>{% if page is defined %}<nav class="tools" aria-label="Páginas do correio" style="padding:12px 0">
+{% if has_previous %}<a class="filter" href="{{ url_for('main.mailbox',account=account.id,folder=selected_folder,unread=1 if unread_only else none,page=page-1) }}">← Mais recentes</a>{% endif %}
+<span class="meta">Página {{ page }} · até 50 emails</span>
+{% if has_next %}<a class="filter" href="{{ url_for('main.mailbox',account=account.id,folder=selected_folder,unread=1 if unread_only else none,page=page+1) }}">Mais antigos →</a>{% endif %}</nav>{% endif %}</main></div>
+{% else %}<p class="empty">Ainda não existem contas configuradas.</p>{% endif %}
+</div></body></html>

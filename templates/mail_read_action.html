@@ -1,0 +1,8 @@
+{% extends 'workspace_base.html' %}{% block title %}Marca de leitura · Cortex{% endblock %}{% block content %}
+<h1>{{ 'Marcar como lidos' if action.seen else 'Marcar como não lidos' }}</h1>
+<p>Esta ação altera a marca na tua caixa de correio. A leitura feita pelo Cortex mantém-se independente.</p>
+{% if action.state=='prepared' %}<p>Confirma os {{ items|length }} emails selecionados:</p>{% elif action.state=='working' %}<p class="cx-notice">Operação em curso ou ainda sem resultado final. Atualiza esta página antes de repetir.</p>{% elif action.state=='confirmed' %}<p class="success">✓ Marca de leitura confirmada no servidor para os {{ items|length }} emails. Nenhum email foi enviado.</p>{% else %}<p class="cx-notice">Nem todas as alterações foram confirmadas. Consulta o resultado de cada email antes de repetir.</p>{% endif %}
+<section class="cx-panel">{% for item in items %}<article class="cx-row"><p>{{ cortex_origin_badge(item.account_id) }} <strong>{{ item.subject or '(sem assunto)' }}</strong></p><p class="cx-small">{{ item.sender }} · {{ item.folder }}</p>{% if item.status=='confirmed' %}<p class="cx-small">✓ {{ 'Lido' if action.seen else 'Não lido' }} · confirmado</p>{% elif item.error %}<p class="cx-small">{{ item.error }}</p>{% endif %}<a class="cx-small" href="{{ url_for('main.mail_message',message_id=item.id) }}">Abrir email →</a></article>{% endfor %}</section>
+{% if action.state=='prepared' %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>{{ 'Confirmar: marcar como lidos' if action.seen else 'Confirmar: marcar como não lidos' }}</button></form>{% endif %}
+<p><a href="{{ url_for('main.mailbox') }}">Voltar ao correio →</a></p>
+{% endblock %}

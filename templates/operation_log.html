@@ -1,0 +1,11 @@
+{% extends 'workspace_base.html' %}
+{% block content %}
+<h1>Registo da atualização</h1>
+<p>Estado: {{ {'queued':'Guardada · em fila','running':'A processar','done':'Concluída','review':'Requer revisão'}.get(operation.state,operation.state) }}</p>
+{% if result.message %}<p>{{ result.message }}</p>{% endif %}
+{% if result.error_code %}<p>Referência da falha: {{ result.error_code }} · {{ operation.id[:8] }}</p>{% endif %}
+<p><a href="{{ url_for('workspace.matter',item_id=matter_id) }}">Abrir assunto</a> · <a href="{{ url_for('operations.logs') }}">Todos os registos</a></p>
+<table><thead><tr><th>Data / hora (UTC)</th><th>Etapa</th><th>Resultado</th></tr></thead><tbody>
+{% for e in events %}<tr><td>{{ e.at.strftime('%d/%m/%Y %H:%M:%S') }}</td><td>{{ {'saved':'Guardada','started':'Iniciada','completed':'Concluída','review':'Revisão necessária','interrupted':'Interrompida'}.get(e.event,e.event) }}</td><td>{{ e.detail }}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

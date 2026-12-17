@@ -1,0 +1,25 @@
+{% extends 'workspace_base.html' %}
+{% block title %}{{ person }} · Cortex{% endblock %}
+{% block content %}
+<style>.nr-card{border:1px solid #dce5e8;border-radius:12px;padding:16px;margin:16px 0}.nr-card p{white-space:pre-wrap}.nr-input{box-sizing:border-box;width:100%;max-width:700px;padding:12px;font:inherit}.nr-meta{font-size:12px;color:#62777f}.nr-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0}</style>
+<h1>{{ person }}</h1>
+<p>Faz perguntas sobre as tuas memórias e emails importados. O trabalho continua no servidor quando sais desta página.</p>
+<details><summary>Nome</summary><form method="post" class="nr-actions"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="name"><label>Como se chama? <input name="name" value="{{ person }}" maxlength="40" required></label><button>Guardar nome</button></form></details>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="nr-card"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="submission_id" value="{{ submission_id }}"><input type="hidden" name="action" value="search"><label for="nr-question">Que queres saber?</label><p><input id="nr-question" class="nr-input" name="question" minlength="3" maxlength="400" placeholder="Escreve a tua pergunta em linguagem normal" required></p><button>Enviar pergunta</button></form>
+<p class="nr-meta">{{ person }} interpreta a pergunta e consulta as fontes da tua conta. A cobertura pode estar incompleta. O processamento arranca em segundo plano; se houver uma interrupção, o servidor verifica os pedidos a cada cinco minutos. As perguntas em linguagem normal usam IA e têm consumo associado.</p>
+<p><a href="{{ url_for('assistant_probe.conversation') }}">Atualizar respostas</a> · <a href="{{ url_for('memories.index') }}">Abrir memória</a></p>
+{% if knowledge_questions %}<section class="nr-card"><h2>Para atualizar o que sei</h2><p>Estas perguntas surgiram de lacunas nas fontes consultadas. Ao guardar uma resposta, ela entra na tua memória como informação declarada por ti, com a origem e a data.</p>{% for item in knowledge_questions %}<form method="post" class="nr-card"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="answer_knowledge"><input type="hidden" name="question_id" value="{{ item.id }}"><label for="knowledge-{{ item.id }}">{{ item.prompt }}</label><p><textarea class="nr-input" id="knowledge-{{ item.id }}" name="answer" maxlength="3000" required></textarea></p><button>Guardar resposta na memória</button></form>{% endfor %}</section>{% endif %}
+{% for job in jobs %}<article class="nr-card">
+<h2>{{ job.question }}</h2><p class="nr-meta">Pedido em {{ job.submitted_label }}</p>
+{% if job.state=='done' %}
+{% if job.understood %}<p class="nr-meta">{{ job.understood }}</p>{% endif %}{% if job.answer %}<p>{{ job.answer }}</p>{% endif %}{% if job.sources %}<p>Fontes consultadas:</p>
+{% for source in job.sources %}<section class="nr-card"><h3>{{ source.title }}</h3><p>{{ source.excerpt }}{% if source.truncated %} […]{% endif %}</p><p class="nr-meta">{% if source.kind=='attachment' %}Anexo #{{ source.id }} · {{ source.updated_at }} · <a href="{{ url_for('assistant_probe.attachment_source',attachment_id=source.id) }}">Consultar fonte</a>{% elif source.kind=='mail' %}Email #{{ source.id }} · {{ source.updated_at }} · <a href="{{ url_for('main.mail_message',message_id=source.id) }}">Consultar email</a>{% else %}Memória #{{ source.id }} · {{ source.updated_at }} · <a href="{{ url_for('memories.history',memory_id=source.id) }}">Consultar fonte e histórico</a>{% endif %}</p></section>{% endfor %}
+{% elif not job.answer %}<p>Não encontrei esta expressão nas memórias ativas da tua conta. Isto não prova que o assunto não exista nos emails ou noutras fontes.</p>{% endif %}
+<p class="nr-meta">Consulta concluída em {{ job.finished_label }}. Os excertos são um registo das fontes nesse momento e podem conter informação histórica.</p>
+{% elif job.state=='review' %}<p>Não foi possível concluir a consulta. O pedido ficou guardado para revisão.</p>
+{% else %}<p>{{ 'A preparar a resposta no servidor.' if job.state=='running' else 'Pedido guardado. A preparar a resposta em segundo plano; podes sair desta página.' }}</p>{% endif %}
+</article>{% else %}<p>Ainda não há pedidos nesta conversa.</p>{% endfor %}
+<p class="nr-meta">O WhatsApp e a pesquisa na internet ainda não estão ligados.</p>
+{% endblock %}
+

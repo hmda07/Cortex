@@ -1,0 +1,15 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+data/
+.env.*
+tmp/
+*.bak*
+*.log
+*.lock
+*.zip
+*.sqlite
+*.db
+*.db-*
+static/cortex-login-background.png
