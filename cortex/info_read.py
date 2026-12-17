@@ -1,9 +1,12 @@
-"""Owner rules that mark "for information" emails as read, only after Cortex has read them.
+"""Owner rules for "for information" emails: mark as read after Cortex has read them, or move junk to spam.
 
 The owner lists senders (address or @domain) and/or subject phrases. A matching
 inbox email is marked as read on the IMAP server only when its semantic reading
 is complete (cortex_reading.state == 'read'), so its content is already in memory.
 Every mark is verified on the server and recorded; the morning briefing lists them.
+
+A rule with mode "junk" instead moves matching inbox emails (phishing, spam) to the
+account's spam folder, without waiting for semantic reading. Moving is reversible.
 """
 import json
 import time
@@ -32,7 +35,7 @@ class InfoReadRecord(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), primary_key=True)
     message_id = db.Column(db.Integer, db.ForeignKey("mail_messages.id"), primary_key=True)
     rule_id = db.Column(db.String(32), db.ForeignKey("cortex_rules.id"), nullable=False, index=True)
-    state = db.Column(db.String(24), nullable=False, default="marked")  # marked, already_read, review
+    state = db.Column(db.String(24), nullable=False, default="marked")  # marked, already_read, moved, review
     error_code = db.Column(db.String(160), nullable=False, default="")
     attempted_at = db.Column(db.DateTime, nullable=False, default=now)
     marked_at = db.Column(db.DateTime, index=True)
@@ -58,7 +61,10 @@ def parse_config(form, accounts):
     chosen = [int(a) for a in form.getlist("account_ids") if a.isdigit() and int(a) in accounts]
     if not chosen:
         raise ValueError("Escolhe pelo menos uma conta de correio.")
-    return dict(senders=senders, subjects=subjects, account_ids=chosen)
+    mode = form.get("mode", "read")
+    if mode not in ("read", "junk"):
+        raise ValueError("Ação inválida.")
+    return dict(senders=senders, subjects=subjects, account_ids=chosen, mode=mode)
 
 
 def matches(config, message):
@@ -85,6 +91,9 @@ def _summary(config):
         parts.append("Remetentes: " + ", ".join(config["senders"]))
     if config.get("subjects"):
         parts.append("Assunto contém: " + ", ".join(config["subjects"]))
+    if config.get("mode") == "junk":
+        return ("Move para a pasta de spam, sem ler para a memória, cada email da caixa de entrada que cumpra esta regra. "
+                "O email não é apagado e pode ser recuperado na pasta de spam. " + " · ".join(parts))
     return ("Marca como lido, na caixa de entrada, cada email que cumpra esta regra, "
             "só depois de o Cortex o ter lido para a memória. " + " · ".join(parts))
 
@@ -153,14 +162,16 @@ def recent_records(owner, rule_id, limit=30):
 def _candidates(owner, rule, config, limit):
     from cortex.read_pipeline import CortexReading
     done = exists(select(InfoReadRecord.message_id).where(InfoReadRecord.user_id == owner, InfoReadRecord.message_id == MailMessage.id,
-                                                         InfoReadRecord.state.in_(["marked", "already_read"])))
+                                                         InfoReadRecord.state.in_(["marked", "already_read", "moved"])))
     retry = exists(select(InfoReadRecord.message_id).where(InfoReadRecord.user_id == owner, InfoReadRecord.message_id == MailMessage.id,
                                                           InfoReadRecord.state == "review", InfoReadRecord.attempted_at > now() - timedelta(hours=24)))
     query = (db.session.query(MailMessage).join(MailboxAccount, MailboxAccount.id == MailMessage.mailbox_account_id)
-             .join(CortexReading, and_(CortexReading.message_id == MailMessage.id, CortexReading.user_id == owner))
              .filter(MailboxAccount.user_id == owner, MailboxAccount.is_active.is_(True), MailboxAccount.id.in_(config.get("account_ids", [])),
-                     MailMessage.folder == MailboxAccount.inbox_folder, CortexReading.state == "read",
-                     or_(MailMessage.flags.is_(None), ~MailMessage.flags.contains("\\Seen")), ~done, ~retry))
+                     MailMessage.folder == MailboxAccount.inbox_folder, ~done, ~retry))
+    if config.get("mode") != "junk":
+        # Information mail: only once its content is in memory, and only if still unread.
+        query = (query.join(CortexReading, and_(CortexReading.message_id == MailMessage.id, CortexReading.user_id == owner))
+                 .filter(CortexReading.state == "read", or_(MailMessage.flags.is_(None), ~MailMessage.flags.contains("\\Seen"))))
     if config.get("subjects") and not config.get("senders"):
         query = query.filter(or_(*[MailMessage.subject.ilike("%" + s.replace("%", "") + "%") for s in config["subjects"]]))
     if config.get("senders"):
@@ -171,8 +182,8 @@ def _candidates(owner, rule, config, limit):
 
 def run(owner, max_messages=60, max_seconds=40):
     """Mark matching, fully read emails as read on the server. Returns totals."""
-    from cortex.mail_actions import connection, set_seen
-    totals = dict(checked=0, marked=0, already_read=0, review=0)
+    from cortex.mail_actions import connection, move_message, set_seen
+    totals = dict(checked=0, marked=0, already_read=0, moved=0, review=0)
     started = time.monotonic()
     for rule in CortexRule.query.filter_by(user_id=owner, kind=KIND, enabled=True).all():
         config = json.loads(rule.config_json or "{}")
@@ -182,7 +193,8 @@ def run(owner, max_messages=60, max_seconds=40):
         execution = RuleExecution(user_id=owner, rule_id=rule.id)
         db.session.add(execution)
         db.session.commit()
-        result = dict(checked=0, marked=0, already_read=0, review=0)
+        result = dict(checked=0, marked=0, already_read=0, moved=0, review=0)
+        junk = config.get("mode") == "junk"
         clients = {}
         try:
             for message in messages:
@@ -198,6 +210,17 @@ def run(owner, max_messages=60, max_seconds=40):
                     if account.id not in clients:
                         clients[account.id] = connection(account)
                     info = SimpleNamespace(uid=message.uid, message_id=message.message_id, folder=message.folder)
+                    if junk:
+                        target = junk_folder(account.id)
+                        if not target:
+                            raise ValueError("no_spam_folder")
+                        outcome = move_message(clients[account.id], info, target)
+                        record.state = "moved"
+                        record.error_code = "" if outcome == "moved" else outcome
+                        record.marked_at = now()
+                        result["moved"] += 1
+                        db.session.commit()
+                        continue
                     before, after = set_seen(clients[account.id], info, True)
                     message.flags = after
                     record.state = "already_read" if "\\Seen" in before.split() else "marked"
@@ -231,6 +254,14 @@ def run(owner, max_messages=60, max_seconds=40):
     return totals
 
 
+def junk_folder(account_id):
+    from cortex.models import MailboxFolder
+    rows = MailboxFolder.query.filter_by(mailbox_account_id=account_id, is_selectable=True).all()
+    flagged = [f.remote_name for f in rows if (f.special_use or "") == "junk"]
+    named = [f.remote_name for f in rows if f.remote_name.rsplit(f.delimiter or ".", 1)[-1].casefold() in ("spam", "junk")]
+    return (flagged or named or [None])[0]
+
+
 def _memory_hint(owner, message_id):
     memory = (Memory.query.filter_by(user_id=owner).filter(Memory.body.contains(f"email #{message_id};"))
               .order_by(Memory.id).first())
@@ -242,9 +273,10 @@ def briefing_section(owner, hours=24, per_rule=12):
     since = now() - timedelta(hours=hours)
     lines = []
     for rule in CortexRule.query.filter_by(user_id=owner, kind=KIND).all():
+        junk = json.loads(rule.config_json or "{}").get("mode") == "junk"
         rows = (db.session.query(InfoReadRecord, MailMessage).join(MailMessage, MailMessage.id == InfoReadRecord.message_id)
                 .filter(InfoReadRecord.user_id == owner, InfoReadRecord.rule_id == rule.id,
-                        InfoReadRecord.state == "marked", InfoReadRecord.marked_at >= since)
+                        InfoReadRecord.state == ("moved" if junk else "marked"), InfoReadRecord.marked_at >= since)
                 .order_by(MailMessage.sent_at.desc()).all())
         review = InfoReadRecord.query.filter(InfoReadRecord.user_id == owner, InfoReadRecord.rule_id == rule.id,
                                              InfoReadRecord.state == "review", InfoReadRecord.attempted_at >= since).count()
@@ -252,7 +284,10 @@ def briefing_section(owner, hours=24, per_rule=12):
             continue
         if not lines:
             lines += ["", "## Emails marcados como lidos pelo Cortex (últimas 24 h)"]
-        lines.append(f"**{rule.name}:** {len(rows)} " + ("email" if len(rows) == 1 else "emails") + (f" · {review} por conferir (mantidos por ler)" if review else "") + ".")
+        lines.append(f"**{rule.name}:** {len(rows)} " + ("email" if len(rows) == 1 else "emails") + ((" movido" if len(rows) == 1 else " movidos") + " para spam" if junk else "")
+                     + (f" · {review} por conferir (mantidos na caixa de entrada)" if review else "") + ".")
+        if junk:
+            continue  # Spam is listed only as a count.
         for record, message in rows[:per_rule]:
             sender = (getaddresses([message.sender or ""])[0][0] or getaddresses([message.sender or ""])[0][1] or "?")
             hint = _memory_hint(owner, message.id)
@@ -302,6 +337,13 @@ def _automatic_rules_lines(owner, since):
         if rows:
             names = [(m.subject or "").replace("RE: ", "").replace("ACESSO DE CLIENTE", "").strip() for _, m in rows]
             lines.append(f"**Levantamentos (motorista/viatura):** {len(rows)} marcados como lidos" + (" — " + ", ".join(n for n in names[:10] if n) if names else "") + ".")
+    except Exception:
+        db.session.rollback()
+    try:
+        from cortex.html_cleanup import briefing_line
+        line = briefing_line(owner, since)
+        if line:
+            lines.append(line)
     except Exception:
         db.session.rollback()
     try:

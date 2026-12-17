@@ -38,16 +38,25 @@ def person(value,allow_single=False):
     if not re.fullmatch(r'[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ .\x27-]{1,100}',value) or len(value.split())<(1 if allow_single else 2):return False
     return not re.search(r'\b(?:land|rover|hyundai|toyota|renault|ford|mitsubishi|nissan|suzuki|mercedes|volkswagen|kia|honda|bmw|audi|volvo|cor|viatura|matricula|azul|branco|preto|segue|acesso|cliente|motorista)\b',normal(value))
 
+PLATE=re.compile(r'(?i)(?<![A-Z0-9])([A-Z]{2,3})\s?[-:.]?\s?(\d{2})\s?[-.]?\s?(\d{2})\s?[-.]?\s?([A-Z]{2})(?![A-Z0-9])')
+LABEL=r'(?:Nome(?:\s+do\s+motorista)?|Motorista|Matr[ií]cula(?:\s+d[ao]\s+viatura)?|Viatura|Carro|Marca(?:\s+d[ao]\s+(?:viatura|carro))?|Modelo(?:\s+d[ao]\s+(?:viatura|carro))?|Cor)'
+CONTACT=r'(?:Tel(?:efone)?|Contacto(?:\s+telef[oó]nico)?)'
+BRANDS=r'(?:Land Rover|Hyundai|Toyota|Renault|Ford|Mitsubishi|Nissan|Suzuki|Mercedes|Volkswagen|Kia|Honda|BMW|Audi|Volvo|Isuzu|Hiace|Hilux|Mazda|Peugeot|Chevrolet|Jac|Changan|Geely|Haval|Foton|Iveco|Scania|Man|Daf)'
+INTRO=r'(?im)^\s*Segue\s+o\s+acesso\s+(?:de|do)\s+(?:clientes?\s+)?'
+GREETING=r'(?i)(?:Bom dia|Boa tarde|Boa noite|Ol[aá]|Saudações|Saudacoes)(?:\s+(?:colegas|a todos))?[,.!]?|(?:dados|dadso|segue[m]? os dados)(?:\s+(?:de|do)\s+acesso)?[,.:]?'
+
 def parse(subject,text):
     head=current_text(text).replace('\r\n','\n').replace('\r','\n')
     if re.search(r'\?|\b(?:pe[cç]o|solicit\w*|agradecia|precis\w*|urgente|problema\w*|cancel\w*|confirm\w*|preparem|enviem|enviassem|instru[cç][oõ]es|prompt|password|token|ignore|execut\w*|apagu\w*|avaria\w*|atras\w*|reclama\w*|cobran[cç]\w*|divida|danific\w*)\b|por favor|\bsff\b',head,re.I):return None
     head=re.split(r'(?im)^\s*(?:Att[.,]?|Atenciosamente[.,]?|Com os melhores cumprimentos[.,]?|Cumprimentos[.,]?|Cordiais saudações[.,]?|Obrigad[oa][.,]?)\s*$',head)[0].strip()
-    head=re.sub(r'(?im)(^\s*Segue\s+o\s+acesso[^\n]+)\r?\n([A-Za-zÀ-ÿ ]+\s+vai\s+(?:levar|levantar)[^\n]*)',r'\1 \2',head)
+    # A sentence wrapped by the mail client continues on a line that starts in lower case.
+    head=re.sub(r'[ \t]*\n(?=[a-zà-ÿ0-9])',' ',head)
+    head=re.sub(r'(?im)(^\s*Segue\s+o\s+acesso[^\n]+)\n([A-Za-zÀ-ÿ ]+\s+vai\s+(?:levar|levantar)[^\n]*)',r'\1 \2',head)
     if '[cid:' in head.casefold() or '<img' in head.casefold():return None
-    plates=list(re.finditer(r'(?i)(?<![A-Z0-9])([A-Z]{2,3})[- ]?(\d{2})[- ]?(\d{2})[- ]?([A-Z]{2})(?![A-Z0-9])',head))
+    plates=list(PLATE.finditer(head))
     values={'-'.join(m.groups()).upper() for m in plates}
     if len(values)>1:return None
-    contact_values=[v.strip(' .,:;') for v in re.findall(r'(?im)^\s*(?:Tel(?:efone)?|Contacto)\s*:\s*([+\d ()-]{9,25})\s*$',head)]
+    contact_values=[re.sub(r'\s+',' ',v).strip(' .,:;') for v in re.findall(r'(?im)^\s*'+CONTACT+r'\s*:\s*([+\d ()-]{9,25})\s*\.?$',head)]
     contact=contact_values[0] if len(set(contact_values))==1 else None
     complete=bool(values)
     if not complete:
@@ -57,41 +66,50 @@ def parse(subject,text):
         if len(partials)!=1 or not re.fullmatch(r'[A-Z]{2}(?:[ -]?[A-Z0-9]{1,8})?',partials[0],re.I) or not contact or len(re.sub(r'\D','',contact)) not in (9,12):return None
         values={partials[0]}
     plate=next(iter(values))
-    labelled=[m.strip(' .,:;') for m in re.findall(r'(?im)^\s*(?:Nome(?: do motorista)?|Motorista)\s*:\s*([^\n]+)',head)]
+    lines=[line.strip() for line in head.splitlines() if line.strip()]
+    intro_match=re.search(INTRO+r'[^\n]+',head)
+    intro=intro_match[0].strip() if intro_match else None
+    labelled=[m.strip(' .,:;') for m in re.findall(r'(?im)^\s*(?:Nome(?:\s+do\s+motorista)?|Motorista)\s*:\s*([^\n]+)',head)]
     if len(set(labelled))>1:return None
     driver=labelled[0] if labelled else None
-    if not driver:
-        lines=[line.strip() for line in head.splitlines() if line.strip()]
-        for i,line in enumerate(lines):
-            if not plates or plates[0][0] not in line:continue
-            for candidate in ([lines[i-1]] if i else [])+lines[i+1:i+2]:
-                if person(candidate):driver=candidate;break
-            if driver:break
-    narrative=re.search(r'(?im)^\s*Segue\s+o\s+acesso\s+(?:de|do)\s+clientes?\s+[^\n]+?[.,]\s*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ .\x27-]{1,100})\s+vai\s+(?:levar|levantar)\b',head)
+    narrative=re.search(INTRO+r'[^\n]+?[.,]\s*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ .\x27-]{1,100}?)\s+vai\s+(?:levar|levantar)\b',head)
     if not driver and narrative:driver=narrative[1].strip(' .,:;')
-    if not person(driver,allow_single=bool(labelled or narrative)):return None
-    client=re.search(r'(?im)^\s*Segue\s+o\s+acesso\s+(?:de|do)\s+clientes?\s+([^\n]+)',head)
-    if not client:return None
-    client=re.sub(re.escape(driver)+r'\s+vai\s+(?:levar|levantar).*$', '',client[1],flags=re.I).strip(' .,:;')
-    if not 3<len(client)<180 or normal(client) in ('final','cliente final'):return None
+    def known(line):
+        bare=line.strip(' .,:;')
+        if line==intro or (driver and bare==driver):return True
+        if re.fullmatch(GREETING,line):return True
+        if re.fullmatch(LABEL+r'(?:\s*:|\s+)\s*[^\n]{2,100}',line,re.I):return True
+        if re.fullmatch(r'(?i)(?:BI\s*(?:n[ºo.]*)?\s*)?\d{9}[A-Z]{2}\d{3}',line):return True
+        if re.fullmatch(r'(?i)'+CONTACT+r'\s*:\s*[+\d ()-]{9,25}\.?',line):return True
+        if any(m[0].strip()==bare for m in plates):return True
+        if re.fullmatch(r'(?i)'+BRANDS+r'\b[A-Za-zÀ-ÿ0-9 ,.-]{0,60}',line):return True
+        return normal(bare) in ('azul','branco','branca','preto','preta','cinzento','cinzenta','vermelho','vermelha','verde','amarelo','amarela')
+    if not driver:
+        # An unlabelled name: the single line that is not intro, greeting, label, plate, vehicle or colour.
+        others=[line for line in lines if not known(line)]
+        if len(others)==1 and person(others[0],allow_single=True):driver=others[0].strip(' .,:;')
+    if not person(driver,allow_single=True):return None
     title=re.sub(r'(?i)^\s*(?:(?:re|fw|fwd|enc):\s*)+','',str(subject or '')).strip()
-    declared=re.fullmatch(r'(?i)Acessos?\s+(?:de\s+)?clientes?\s+(.+)',title)
-    if not declared or identity(declared[1])!=identity(client):return None
-    intro=re.search(r'(?im)^\s*Segue\s+o\s+acesso\s+(?:de|do)\s+clientes?\s+[^\n]+',head)[0].strip()
-    # An unrecognised paragraph may contain another issue: do not hide the email.
-    for line in [s.strip() for s in head.splitlines() if s.strip()]:
-        if line==intro or line.strip(' .,:;')==driver:continue
-        if re.fullmatch(r'(?i)(?:Bom dia|Boa tarde|Boa noite)(?:\s+colegas)?[,.]?',line):continue
-        if re.fullmatch(r'(?i)(?:Nome(?: do motorista)?|Motorista|Matr[ií]cula|Viatura|Carro|Marca|Modelo|Cor)\s*:\s*[^\n]{2,100}',line):continue
-        if re.fullmatch(r'(?i)(?:BI\s*(?:n[ºo.]*)?\s*)?\d{9}[A-Z]{2}\d{3}',line):continue
-        if re.fullmatch(r'(?i)(?:Tel(?:efone)?|Contacto)\s*:\s*[+\d ()-]{9,25}',line):continue
-        if any(m[0].strip()==line for m in plates):continue
-        if re.fullmatch(r'(?i)(?:Land Rover|Hyundai|Toyota|Renault|Ford|Mitsubishi|Nissan|Suzuki|Mercedes|Volkswagen|Kia|Honda|BMW|Audi|Volvo)[A-Za-z0-9 -]{0,60}',line):continue
-        if normal(line) in ('azul','branco','branca','preto','preta','cinzento','cinzenta','vermelho','vermelha','verde','amarelo','amarela'):continue
-        return None
+    declared=re.fullmatch(r'(?i)Acessos?\s+(?:de\s+)?clientes?[\s,:;-]+(.+)',title)
+    if not declared:return None
+    products=None
+    if intro:
+        client=re.sub(INTRO,'',intro).strip()
+        goods=re.search(r'(?i)\bvai\s+(?:levar|levantar)\b\s*(.*)$',client)
+        if goods and goods[1].strip(' .,:;'):products=goods[1].strip(' .,:;')[:300]
+        client=re.sub(r'(?i)[\s,]*(?:'+re.escape(driver)+r'\s+)?vai\s+(?:levar|levantar)\b.*$','',client).strip(' .,:;')
+        if identity(declared[1])!=identity(client):return None
+    else:
+        client=declared[1].strip(' .,:;')
+    if not 2<=len(client)<180:return None
+    final=normal(client) in ('final','cliente final')
+    if final:client='Cliente final'
+    for line in lines:
+        if not known(line):return None  # An unrecognised paragraph may contain another issue: do not hide the email.
     references={r.upper() for r in REF.findall(head)}
     if len(references)>1:return None
-    return dict(client=client,driver=driver,plate=plate,plate_complete=complete,contact=contact,reference=next(iter(references),None),meaning='Dados informados para um levantamento previsto; não confirma entrega concluída.',evidence='Cliente: '+client+' · Motorista: '+driver+' · Matrícula informada: '+plate+(' (incompleta; não validada)' if not complete else '')+(' · Contacto: '+contact if contact else ''))
+    evidence='Cliente: '+client+' · Motorista: '+driver+' · Matrícula informada: '+plate+(' (incompleta; não validada)' if not complete else '')+(' · Contacto: '+contact if contact else '')+(' · Material: '+products if products else '')
+    return dict(client=client,driver=driver,plate=plate,plate_complete=complete,contact=contact,products=products,final_customer=final,reference=next(iter(references),None),meaning='Dados informados para um levantamento previsto; não confirma entrega concluída.',evidence=evidence)
 
 def source_digest(message,attachments):
     return hashlib.sha256(json.dumps([message.id,message.mailbox_account_id,message.message_id,message.subject,message.sender,message.body_text,message.body_html,[(a.id,a.filename,a.sha256) for a in attachments]],ensure_ascii=False).encode()).hexdigest()
@@ -125,7 +143,9 @@ def register(owner,message,rule):
     for a in attachments:
         name=(a.filename or '').casefold()
         if not re.fullmatch(r'image\d+\.(?:jpe?g|png|gif)',name) or ('cid:'+name) not in (message.body_html or '').casefold():raise ValueError('attachment_needs_review')
-    key=hashlib.sha256((str(account.id)+'|'+identity(data['client'])+'|'+str(data.get('reference') or '')).encode()).hexdigest()[:24]
+    # Walk-in customers ("cliente final") are different people: never group them in one memory.
+    group=identity(data['client'])+('|'+str(message.id) if data.get('final_customer') else '')
+    key=hashlib.sha256((str(account.id)+'|'+group+'|'+str(data.get('reference') or '')).encode()).hexdigest()[:24]
     tags='semantic,document,scope:mailbox:'+str(account.id)+',pickup:'+key
     memory=Memory.query.filter_by(user_id=owner,tags=tags).first()
     if memory is None:memory=Memory(user_id=owner,title=('Dados de levantamento · '+data['client'])[:180],body='',tags=tags);db.session.add(memory);db.session.flush()

@@ -106,8 +106,12 @@ def put(owner,account,kind,key,data,message,review_on=None):
 
 def source_candidates(owner,active):
     accounts=select(MailboxAccount.id).where(MailboxAccount.user_id==owner,MailboxAccount.is_active.is_(True))
-    processed=exists(select(BusinessSource.message_id).where(BusinessSource.user_id==owner,BusinessSource.message_id==MailMessage.id,BusinessSource.policy_token==profile_token(active),
-        or_(BusinessSource.state=='done',BusinessSource.processed_at>utcnow().replace(tzinfo=None)-timedelta(days=1))))
+    # A review is final for the current rules: it is only redone when a rule changes (new token).
+    # Sources kept with an empty token (attachment text still pending, or a transient error) retry daily.
+    token=profile_token(active);day_ago=utcnow().replace(tzinfo=None)-timedelta(days=1)
+    processed=exists(select(BusinessSource.message_id).where(BusinessSource.user_id==owner,BusinessSource.message_id==MailMessage.id,
+        or_(and_(BusinessSource.policy_token==token,or_(BusinessSource.state.in_(['done','review']),BusinessSource.processed_at>day_ago)),
+            and_(BusinessSource.policy_token=='',BusinessSource.processed_at>day_ago))))
     conditions=[]
     if 'opportunities' in active:conditions.extend([MailMessage.subject.ilike('%ON/%'),MailMessage.subject.ilike('%LISTAGEM DE ON%')])
     if 'expenses' in active:
@@ -119,6 +123,9 @@ def source_candidates(owner,active):
     return (MailMessage.query.join(MailboxAccount,MailboxAccount.id==MailMessage.mailbox_account_id)
       .filter(MailboxAccount.user_id==owner,MailMessage.mailbox_account_id.in_(accounts),MailMessage.folder==MailboxAccount.inbox_folder,
         ~processed,or_(*conditions)))
+
+def attachments_pending(message_id):
+    return MailAttachment.query.filter(MailAttachment.mail_message_id==message_id,MailAttachment.extraction_status.in_(['pending','queued'])).first() is not None
 
 def consume(owner,message,active):
     accounts={a.id:a for a in MailboxAccount.query.filter_by(user_id=owner,is_active=True).all()}
@@ -243,11 +250,13 @@ def process_watches(owner,max_messages=150,max_seconds=45):
                 try:
                     added,partial=consume(owner,message,active);updates+=added;review+=int(bool(partial))
                     if source is None:source=BusinessSource(user_id=owner,message_id=mid,state='review' if partial else 'done');db.session.add(source)
-                    source.state='review' if partial else 'done';source.policy_token=profile_token(active);source.error=(partial if isinstance(partial,str) else 'missing_quote_fields') if partial else '';source.processed_at=utcnow().replace(tzinfo=None);db.session.commit()
+                    source.state='review' if partial else 'done';source.policy_token=profile_token(active);source.error=(partial if isinstance(partial,str) else 'missing_quote_fields') if partial else '';source.processed_at=utcnow().replace(tzinfo=None)
+                    if partial and attachments_pending(mid):source.policy_token=''  # Retry once the attachment text exists.
+                    db.session.commit()
                 except Exception as exc:
                     db.session.rollback();source=db.session.get(BusinessSource,(owner,mid))
                     if source is None:source=BusinessSource(user_id=owner,message_id=mid,state='review');db.session.add(source)
-                    source.state='review';source.policy_token=profile_token(active);source.error=str(exc)[:80] if isinstance(exc,ValueError) else type(exc).__name__;source.processed_at=utcnow().replace(tzinfo=None);review+=1;db.session.commit()
+                    source.state='review';source.policy_token=profile_token(active) if isinstance(exc,ValueError) else '';source.error=str(exc)[:80] if isinstance(exc,ValueError) else type(exc).__name__;source.processed_at=utcnow().replace(tzinfo=None);review+=1;db.session.commit()
                 checked+=1
             if updates:publish_knowledge(owner)
             from cortex.on_notice_read import run as mark_registered_on_notices

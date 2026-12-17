@@ -9,7 +9,8 @@ Flow, run by read_batch_worker.py every 15 minutes:
    same rules as live reading and store it in CortexReadCache.
 2. apply: feed those emails through the normal reader in cache-only mode, so
    memories and follow-ups are created exactly as for live reading.
-3. submit: when nothing is in flight, send the next batch within the daily cap.
+3. submit: while fewer than CORTEX_BATCH_PARALLEL batches are in flight (default 3),
+   send the next batch within the daily cap.
 
 A part sent in a batch is marked 'batched' and the live reader skips it, so a
 part is never paid twice. Parts of a failed or expired batch go back to the queue.
@@ -52,6 +53,14 @@ def max_parts():
         return max(1, min(50000, int(os.environ.get("CORTEX_BATCH_MAX_PARTS", "5000"))))
     except ValueError:
         return 5000
+
+
+def max_parallel():
+    """Batches allowed in flight at once. One batch per run is submitted, so this only keeps the cap busy."""
+    try:
+        return max(1, min(10, int(os.environ.get("CORTEX_BATCH_PARALLEL", "3"))))
+    except ValueError:
+        return 3
 
 
 def batch_model():
@@ -133,7 +142,9 @@ def submit_batch(user_id, max_seconds=100):
     cap = daily_cap_usd()
     if not cap:
         return None
-    if CortexReadBatch.query.filter(CortexReadBatch.user_id == user_id, CortexReadBatch.state.in_(ACTIVE_STATES + ("collected",))).first():
+    in_flight = CortexReadBatch.query.filter(CortexReadBatch.user_id == user_id,
+                                             CortexReadBatch.state.in_(ACTIVE_STATES + ("collected",))).count()
+    if in_flight >= max_parallel():
         return None
     recent_failure = CortexReadBatch.query.filter(CortexReadBatch.user_id == user_id, CortexReadBatch.state.in_(("failed", "cancelled")),
                                                   CortexReadBatch.updated_at >= utcnow() - timedelta(hours=6)).first()
