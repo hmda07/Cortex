@@ -2,6 +2,16 @@
 <a href="{{ url_for('rules.index') }}">← Regras</a><h1>{{ rule.name }}</h1>
 <p>{{ meta.theme }} · {{ 'Em pausa' if not rule.enabled else 'Aplicação verificada' if meta.status=='verified' else 'Exemplo acordado' if meta.status=='example' else 'Parcial · ver limitações' if meta.status=='partial' else 'Impedida · ver motivo' if meta.status=='blocked' else 'Definida · aplicação a conferir' }} · Versão {{ rule.version }}</p>
 <p style="white-space:pre-line">{{ rule.summary }}</p>
+{% with msgs=get_flashed_messages() %}{% for m in msgs %}<p class="cx-panel" role="alert">{{ m }}</p>{% endfor %}{% endwith %}
+{% if rule.kind=='info_read' %}<section class="cx-panel"><h2>Editar regra</h2>
+<form method="post" action="{{ url_for('rules.info_read_update',ident=rule.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<p><label>Nome<br><input name="name" maxlength="180" value="{{ rule.name }}" style="width:100%;max-width:500px"></label></p>
+<p><label>Remetentes (um por linha; endereço completo ou @dominio)<br><textarea name="senders" rows="4" style="width:100%;max-width:500px">{{ (config.senders or [])|join('\n') }}</textarea></label></p>
+<p><label>Assunto contém (um por linha; opcional)<br><textarea name="subjects" rows="3" style="width:100%;max-width:500px">{{ (config.subjects or [])|join('\n') }}</textarea></label></p>
+<p>Contas: {% for a in accounts %}<label style="margin-right:12px"><input type="checkbox" name="account_ids" value="{{ a.id }}" {% if a.id in (config.account_ids or []) %}checked{% endif %}> {{ a.label }}</label>{% endfor %}</p>
+<p><button>Guardar alterações</button></p></form>
+<form method="post" action="{{ url_for('rules.info_read_update',ident=rule.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="toggle"><button>{{ 'Pôr em pausa' if rule.enabled else 'Reativar' }}</button></form></section>
+<details open><summary>Últimos emails tratados por esta regra</summary>{% for record,message in info_records %}<p><a href="{{ url_for('main.mail_message',message_id=message.id) }}">{{ message.subject or '(sem assunto)' }}</a> · {{ message.sender }} · {{ {'marked':'Marcado como lido','already_read':'Já estava lido','review':'Mantido por ler / conferir'}.get(record.state,record.state) }}{% if record.error_code %} · {{ record.error_code }}{% endif %}</p>{% else %}<p>Ainda não há emails tratados. Só são marcados depois de o Cortex os ler para a memória.</p>{% endfor %}</details>{% endif %}
 {% if rule.kind=='pickup_notice_read' %}<p><a href="{{ url_for('memories.index',q='pickup:') }}">Consultar dados de levantamento guardados →</a></p>{% endif %}
 {% if rule.kind=='business_watch' %}<p><a href="{{ url_for('business.detail',kind=config.watch_kind) }}">Conferir análise, fontes e evolução →</a></p>{% endif %}
 {% if meta.status=='example' %}<p class="cx-small cx-muted">Este exemplo conserva o critério acordado. O seu registo não cria nem reabre um pendente.</p>{% endif %}

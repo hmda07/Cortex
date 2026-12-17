@@ -68,6 +68,13 @@ def main() -> int:
                     try:follow_ups_created+=process_owner_reads(owner_id)
                     except Exception:
                         db.session.rollback();failures+=1;logging.exception('Cortex reading failed for owner id=%s',owner_id)
+                    # Owner rules: mark "for information" mail as read once Cortex has read it.
+                    try:
+                        from cortex.info_read import run as run_info_read
+                        marked=run_info_read(owner_id)
+                        if marked['checked']:logging.info('Info-read rules for owner id=%s: %s',owner_id,marked)
+                    except Exception:
+                        db.session.rollback();logging.exception('Info-read rules failed for owner id=%s',owner_id)
             kind = os.environ.get("CORTEX_BRIEFING_KIND", "").strip()
             if briefing_mode:
                 for user in User.query.all():

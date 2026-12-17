@@ -314,7 +314,8 @@ def index():
         if state!='all' and meta['status']!=state:continue
         if q and catalog_search_text(q) not in catalog_search_text(' '.join([rule.name,rule.summary,meta['source'],meta['theme'],json.dumps(meta['audit'],ensure_ascii=False)])):continue
         groups.setdefault(meta['theme'],[]).append(entry)
-    return render_template('rules.html',groups=groups,total=len(entries),shown=sum(len(v) for v in groups.values()),counts=counts,q=q,state=state,active_nav='rules')
+    accounts=MailboxAccount.query.filter_by(user_id=current_user.id,is_active=True).order_by(MailboxAccount.label).all()
+    return render_template('rules.html',groups=groups,total=len(entries),shown=sum(len(v) for v in groups.values()),counts=counts,q=q,state=state,accounts=accounts,active_nav='rules')
 
 
 @rules_bp.get('/regras/<ident>')
@@ -334,4 +335,6 @@ def detail(ident):
     return render_template('rule_detail.html',rule=rule,meta=catalog_meta(rule),config=json.loads(rule.config_json),s=summary(rule) if rule.kind=='receipts' else None,
         pickup_records=pickup_records,on_notice_records=on_notice_records,
         read_receipt_records=(db.session.query(ReadReceiptRecord,MailMessage).join(MailMessage,MailMessage.id==ReadReceiptRecord.message_id).join(MailboxAccount,MailboxAccount.id==MailMessage.mailbox_account_id).filter(ReadReceiptRecord.user_id==current_user.id,ReadReceiptRecord.rule_id==ident,MailboxAccount.user_id==current_user.id).order_by(ReadReceiptRecord.updated_at.desc()).limit(20).all()) if rule.kind=='read_receipts' else [],
+        info_records=__import__('cortex.info_read',fromlist=['recent_records']).recent_records(current_user.id,ident) if rule.kind=='info_read' else [],
+        accounts=MailboxAccount.query.filter_by(user_id=current_user.id,is_active=True).order_by(MailboxAccount.label).all(),
         executions=[(r,json.loads(r.result_json)) for r in executions],revisions=revisions,revision_data={r.id:json.loads(r.snapshot_json) for r in revisions},money=money,active_nav='rules')
