@@ -42,7 +42,7 @@ EXPECTED_OUTPUT_TOKENS = 900
 
 def daily_cap_usd():
     try:
-        return max(0.0, float(os.environ.get("CORTEX_BATCH_DAILY_USD", "2")))
+        return max(0.0, float(os.environ.get("CORTEX_BATCH_DAILY_USD", "1")))
     except ValueError:
         return 0.0
 

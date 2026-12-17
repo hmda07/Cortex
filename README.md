@@ -26,12 +26,13 @@ Assistente pessoal privado: lê as caixas de email por IMAP (só leitura), extra
 
 ## Leitura semântica: custos
 
-- Emails recentes (até 7 dias): leitura ao vivo em Flex, limitada pelo orçamento diário de fundo nas preferências.
+- Emails recentes (até 7 dias): leitura ao vivo no modo normal (rápido), limitada pelo orçamento diário de fundo nas preferências.
+- Emails antigos que ainda passem pela leitura ao vivo: Flex (metade do preço, mais lento).
 - Histórico mais antigo: `read_batch_worker.py` envia lotes à Batch API (metade do preço) e grava as respostas
   na mesma cache; as memórias e assuntos são criados pelo mesmo código da leitura ao vivo.
 - Variáveis no `.env` (opcionais):
-  - `OPENAI_READING_MODEL` (padrão `gpt-6.1-terra`), `OPENAI_READING_TIER` (padrão `flex`);
-  - `CORTEX_BATCH_DAILY_USD` (padrão `2`; `0` desliga os lotes), `CORTEX_BATCH_MAX_PARTS` (padrão `5000` por lote),
+  - `OPENAI_READING_MODEL` (padrão `gpt-6.1-terra`), `OPENAI_READING_TIER` (padrão `flex`), `OPENAI_RECENT_READING_TIER` (padrão `default`);
+  - `CORTEX_BATCH_DAILY_USD` (padrão `1`; `0` desliga os lotes), `CORTEX_BATCH_MAX_PARTS` (padrão `5000` por lote),
     `CORTEX_BATCH_MODEL` (padrão `gpt-6-luna`, o mais barato).
 
 ## Deploy
