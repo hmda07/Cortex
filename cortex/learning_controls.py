@@ -163,7 +163,7 @@ def request_upper_cost(payload):
     # a replacement for the provider's invoice or account controls.
     incoming=len(json.dumps(payload,ensure_ascii=False).encode('utf-8'))+4096
     outgoing=int(payload.get('max_output_tokens',8000))
-    cost=estimate_cost(model,{'input_tokens':incoming,'input_tokens_details':{'cache_write_tokens':incoming},'output_tokens':outgoing})
+    cost=estimate_cost(model,{'input_tokens':incoming,'output_tokens':outgoing},payload.get('service_tier'))
     return None if cost is None else _micros(cost)
 
 
@@ -177,7 +177,7 @@ def managed_learning_call(payload,user_id,purpose):
             _pause_audit(user_id,status['reason']);raise RuntimeError(status['reason'])
         hold=None
         if status['limit_usd']:
-            if bounded.get('tools') or bounded.get('service_tier') not in (None,'default','standard'):
+            if bounded.get('tools') or bounded.get('service_tier') not in (None,'default','standard','flex'):
                 raise RuntimeError('learning_price_unverified')
             upper=request_upper_cost(bounded)
             if upper is None:

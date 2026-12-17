@@ -24,6 +24,17 @@ def _model_name() -> str:
     return os.environ.get("OPENAI_MODEL", "gpt-5.6").strip() or "gpt-5.6"
 
 
+def _reading_model() -> str:
+    """Model for background semantic reading; cheaper than the briefing model."""
+    return os.environ.get("OPENAI_READING_MODEL", "gpt-6.1-terra").strip() or "gpt-6.1-terra"
+
+
+def _reading_service_tier():
+    """Flex halves the price of background reading in exchange for slower answers."""
+    value = os.environ.get("OPENAI_READING_TIER", "flex").strip().lower()
+    return None if value in ("", "default", "standard") else value
+
+
 def _mail_context(records, excerpt_limit: int) -> str:
     """Format email as untrusted reference data, never as agent instructions."""
     entries = []
