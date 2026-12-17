@@ -210,11 +210,46 @@ def usage_summary(user_id):
             "since": display_time(min((r.created_at for r in rows), default=None))}
 
 
-def estimate_cost(model, usage):
-    # Standard gpt-5.6 / Sol rates, checked 2026-10-25. Public tariff, not user data.
-    # Source: https://developers.openai.com/api/docs/models/gpt-5.6-sol
-    if not re.fullmatch(r"gpt-5\.6(?:-sol)?(?:-\d{4}-\d{2}-\d{2})?", model) or local_day().isoformat() > "2026-11-21":
+# Public OpenAI tariffs in USD per 1M tokens: (input, cached input, output).
+# Source: https://developers.openai.com/api/docs/pricing (checked 2026-12-17).
+# Flex and Batch cost half the standard rate on the models that offer them.
+MODEL_PRICES = {
+    "gpt-5.6-sol": (5.00, 0.50, 30.00),
+    "gpt-5.6-terra": (2.00, 0.20, 12.00),
+    "gpt-5.6-luna": (0.20, 0.02, 1.20),
+    "gpt-6.2-sol": (2.00, 0.10, 10.00),
+    "gpt-6.1-terra": (1.00, 0.05, 5.00),
+    "gpt-6-luna": (0.10, 0.01, 0.50),
+}
+MODEL_ALIASES = {"gpt-5.6": "gpt-5.6-sol"}
+FLEX_MODELS = {"gpt-5.6-sol", "gpt-5.6-luna", "gpt-6.1-terra", "gpt-6-luna"}
+DISCOUNTED_TIERS = {"flex", "batch"}
+# Tariffs change: after this day costs count as unknown and background
+# learning pauses until the table above is checked again.
+PRICES_VERIFIED_UNTIL = "2027-06-30"
+
+
+def price_key(model):
+    """Map a returned model name (possibly with a date suffix) to the tariff table."""
+    name = re.sub(r"-\d{4}-\d{2}-\d{2}$", "", str(model or "").strip().lower())
+    name = MODEL_ALIASES.get(name, name)
+    return name if name in MODEL_PRICES else None
+
+
+def estimate_cost(model, usage, service_tier=None):
+    key = price_key(model)
+    if key is None or local_day().isoformat() > PRICES_VERIFIED_UNTIL:
         return None
+    tier = (service_tier or "default").lower()
+    if tier in DISCOUNTED_TIERS:
+        if key not in FLEX_MODELS:
+            return None
+        tier_factor = .5
+    elif tier in {"default", "standard", "auto"}:
+        tier_factor = 1
+    else:
+        return None
+    rate_in, rate_cached, rate_out = MODEL_PRICES[key]
     incoming = max(0, int(usage.get("input_tokens", 0)))
     outgoing = max(0, int(usage.get("output_tokens", 0)))
     details = usage.get("input_tokens_details") or {}
@@ -223,8 +258,11 @@ def estimate_cost(model, usage):
     if not isinstance(written, (int, float)):
         return None
     written = min(incoming - cached, max(0, int(written)))
+    # Long prompts (over 272K input tokens) are billed at higher rates; stay conservative.
     factor_in, factor_out = (2, 1.5) if incoming > 272000 else (1, 1)
-    return ((incoming - cached - written) * 4 * factor_in + cached * .4 * factor_in + written * 5 * factor_in + outgoing * 20 * factor_out) / 1000000
+    cost = ((incoming - cached) * rate_in * factor_in + cached * rate_cached * factor_in
+            + outgoing * rate_out * factor_out) / 1000000
+    return cost * tier_factor
 
 
 def tracked_response(payload, user_id, purpose):
@@ -255,7 +293,8 @@ def _tracked_response(payload, user_id, purpose):
     model = str(safe_payload.get("model", ""))[:100]
     request = Request("https://api.openai.com/v1/responses", data=json.dumps(safe_payload).encode("utf-8"), headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"}, method="POST")
     try:
-        with urlopen(request, timeout=120) as response:
+        # Flex requests queue on the provider side and can take several minutes.
+        with urlopen(request, timeout=600 if safe_payload.get("service_tier") == "flex" else 120) as response:
             result = json.load(response)
     except (HTTPError, URLError, TimeoutError) as exc:
         code = f"http_{exc.code}" if isinstance(exc, HTTPError) else "connection_or_timeout"
@@ -273,7 +312,7 @@ def _tracked_response(payload, user_id, purpose):
     usage = result.get("usage") or {}
     details = usage.get("input_tokens_details") or {}
     actual_model = str(result.get("model") or model)
-    cost = estimate_cost(actual_model, usage) if result.get("service_tier", "default") in {"default", "standard", None} else None
+    cost = estimate_cost(actual_model, usage, result.get("service_tier") or safe_payload.get("service_tier"))
     db.session.add(DayApiUsage(user_id=user_id, purpose=purpose, model=actual_model[:100], status="success", input_tokens=int(usage.get("input_tokens", 0)), cached_tokens=int(details.get("cached_tokens", 0)), output_tokens=int(usage.get("output_tokens", 0)), estimated_usd=cost))
     db.session.commit()
     if result.get("status") not in {None, "completed"}:

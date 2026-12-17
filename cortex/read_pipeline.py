@@ -47,6 +47,10 @@ class CortexReadCache(db.Model):
     __table_args__=(db.UniqueConstraint('user_id','account_id','digest',name='uq_cortex_read_cache'),)
 
 
+# Provider is busy (common with Flex): stop this run and retry the same part later.
+TRANSIENT_CODES={'http_429','rate_limit_exceeded','slow_down','http_503'}
+
+
 def _hash(value):return hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
 
 
@@ -286,19 +290,21 @@ def _read_message(record,account,deadline):
         else:
             part.attempts+=1;db.session.commit()
             try:
-                raw=_response({'model':_model_name(),'store':False,'max_output_tokens':3000,
+                from cortex.ai import _reading_model,_reading_service_tier
+                request={'model':_reading_model(),'store':False,'max_output_tokens':3000,
                     'text':{'format':{'type':'json_object'}},'input':[{'role':'system','content':PROMPT},
                     {'role':'user','content':json.dumps({'hoje_Angola':local_day().isoformat(),'origem':account.label,
                         'existing_cases':candidates,'source_email_id':message.id,'date':str(message.sent_at),'from':message.sender,'to':message.recipients,
-                        'subject':message.subject,'part':key,'attachment':attachment.filename if attachment else None,'text':text},ensure_ascii=False)}]},
-                    user_id=account.user_id,purpose='memory')
+                        'subject':message.subject,'part':key,'attachment':attachment.filename if attachment else None,'text':text},ensure_ascii=False)}]}
+                if _reading_service_tier():request['service_tier']=_reading_service_tier()
+                raw=_response(request,user_id=account.user_id,purpose='memory')
                 result=_validated_result(raw,text)
                 result['case_id']=raw_data.get('case_id') if (raw_data:=json.loads(raw)) else None
                 result['case_confidence']=raw_data.get('case_confidence',0)
             except Exception as exc:
                 db.session.rollback()
                 from cortex.learning_controls import PAUSE_CODES
-                if str(exc) in PAUSE_CODES:
+                if str(exc) in PAUSE_CODES|TRANSIENT_CODES:
                     part=db.session.get(CortexReadPart,part.id);part.attempts=max(0,part.attempts-1);db.session.commit();raise
                 part=db.session.get(CortexReadPart,part.id);part.state='uncertain' if str(exc) in ('connection_or_timeout','api_incomplete_response','invalid_read_result') or isinstance(exc,(json.JSONDecodeError,ValueError)) else 'failed'
                 part.error_code=str(exc)[:80] if str(exc) in ('connection_or_timeout','invalid_read_result','api_incomplete_response') else type(exc).__name__
@@ -331,7 +337,7 @@ def process_owner_reads(user_id,max_seconds=90,account_id=None):
             try:created+=_read_message(record,accounts[record.account_id],deadline)
             except RuntimeError as exc:
                 from cortex.learning_controls import PAUSE_CODES
-                if str(exc) not in PAUSE_CODES:raise
+                if str(exc) not in PAUSE_CODES|TRANSIENT_CODES:raise
                 db.session.rollback();record.error_code=str(exc)[:80];db.session.commit();break
         return created
 
