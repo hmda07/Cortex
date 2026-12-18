@@ -369,7 +369,10 @@ def process_owner_reads(user_id,max_seconds=90,account_id=None):
         if account_id:q=q.filter(CortexReading.account_id==account_id)
         recent=utcnow()-timedelta(days=7)
         # Recent incoming work first; old imported history remains queued, not discarded.
-        rows=q.order_by(case((MailMessage.sent_at>=recent,0),else_=1),MailMessage.sent_at.desc(),MailMessage.id.desc()).limit(300).all()
+        # Unread recent mail first: info-read rules can only mark it once it is read, and
+        # the owner sees exactly this mail in the inbox.
+        unread=or_(MailMessage.flags.is_(None),~MailMessage.flags.contains('\\Seen'))
+        rows=q.order_by(case((and_(MailMessage.sent_at>=recent,unread),0),(MailMessage.sent_at>=recent,1),else_=2),MailMessage.sent_at.desc(),MailMessage.id.desc()).limit(300).all()
         for record,message in rows:
             if time.monotonic()>=deadline:break
             if record.account_id not in accounts:continue

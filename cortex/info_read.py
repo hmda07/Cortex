@@ -23,6 +23,7 @@ from cortex.models import AuditEvent, MailboxAccount, MailMessage, Memory
 from cortex.receipt_rules import CortexRule, RuleExecution, RuleRevision, rules_bp
 
 KIND = "info_read"
+RECENT_DAYS = 30
 THEME = "Correio só para conhecimento"
 
 
@@ -167,7 +168,9 @@ def _candidates(owner, rule, config, limit):
                                                           InfoReadRecord.state == "review", InfoReadRecord.attempted_at > now() - timedelta(hours=24)))
     query = (db.session.query(MailMessage).join(MailboxAccount, MailboxAccount.id == MailMessage.mailbox_account_id)
              .filter(MailboxAccount.user_id == owner, MailboxAccount.is_active.is_(True), MailboxAccount.id.in_(config.get("account_ids", [])),
-                     MailMessage.folder == MailboxAccount.inbox_folder, ~done, ~retry))
+                     MailMessage.folder == MailboxAccount.inbox_folder, ~done, ~retry,
+                     # Recent mail only: keeps the query fast (sent_at is indexed) on a large mailbox.
+                     MailMessage.sent_at >= now() - timedelta(days=RECENT_DAYS)))
     if config.get("mode") != "junk":
         # Information mail: only once its content is in memory, and only if still unread.
         query = (query.join(CortexReading, and_(CortexReading.message_id == MailMessage.id, CortexReading.user_id == owner))
@@ -184,12 +187,14 @@ def run(owner, max_messages=60, max_seconds=40):
     """Mark matching, fully read emails as read on the server. Returns totals."""
     from cortex.mail_actions import connection, move_message, set_seen
     totals = dict(checked=0, marked=0, already_read=0, moved=0, review=0)
-    started = time.monotonic()
     for rule in CortexRule.query.filter_by(user_id=owner, kind=KIND, enabled=True).all():
         config = json.loads(rule.config_json or "{}")
         messages = _candidates(owner, rule, config, max_messages)
         if not messages:
             continue
+        # Each rule gets its own time for the server work. Before, the time spent finding the
+        # candidates of earlier rules counted too, so a rule could stop before its first email.
+        started = time.monotonic()
         execution = RuleExecution(user_id=owner, rule_id=rule.id)
         db.session.add(execution)
         db.session.commit()
