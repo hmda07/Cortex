@@ -20,8 +20,14 @@ SEMANTIC_BATCH_SIZE = 10
 SEMANTIC_ATTACHMENT_CHARS = 16000
 
 
+DEFAULT_MODEL = "gpt-6.2-sol"
+# Used only if the provider says the configured model does not exist.
+FALLBACK_MODEL = "gpt-5.6-sol"
+
+
 def _model_name() -> str:
-    return os.environ.get("OPENAI_MODEL", "gpt-5.6").strip() or "gpt-5.6"
+    """Model for briefing, focus and the assistant (OPENAI_MODEL overrides it)."""
+    return os.environ.get("OPENAI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
 
 
 def _reading_model() -> str:
@@ -205,7 +211,13 @@ def _briefing_operational_context(records, user_id=None) -> str:
 
 
 def _response(payload, user_id=None, purpose="assistant"):
-    result = tracked_response(payload, user_id, purpose)
+    try:
+        result = tracked_response(payload, user_id, purpose)
+    except RuntimeError as exc:
+        # A newer model may not be enabled on this account yet: keep the briefing alive.
+        if str(exc) != "model_not_found" or payload.get("model") in (None, FALLBACK_MODEL) or purpose in ("memory", "followups"):
+            raise
+        result = tracked_response(dict(payload, model=FALLBACK_MODEL), user_id, purpose)
     text_parts = []
     for item in result.get("output", []):
         for part in item.get("content", []):

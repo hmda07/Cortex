@@ -1,0 +1,17 @@
+{% extends 'workspace_base.html' %}{% block title %}{{ entity.name }} · Cortex{% endblock %}{% block content %}
+<p class="cx-back"><a href="{{ url_for('people.index', tipo='empresas' if entity.kind=='company' else None) }}">← {{ 'Empresas' if entity.kind=='company' else 'Pessoas' }}</a></p>
+<h1>{{ entity.name }}</h1>
+<p class="cx-muted">{{ entity.key }}{% if company %} · <a href="{{ url_for('people.detail', entity_id=company.id) }}">{{ company.name }}</a>{% elif entity.internal %} · colega interno{% endif %}</p>
+<div class="cx-stats"><div class="cx-stat">Emails<strong>{{ entity.message_count }}</strong></div><div class="cx-stat">Enviados por ti<strong>{{ entity.sent_count }}</strong></div><div class="cx-stat">Memórias<strong>{{ memories|length }}</strong></div><div class="cx-stat">Assuntos em aberto<strong>{{ matters|length }}</strong></div></div>
+<section class="cx-panel"><div class="cx-panel-head"><h2>Ficha</h2><form method="post" action="{{ url_for('people.refresh', entity_id=entity.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary">{{ 'Atualizar ficha' if entity.profile else 'Escrever ficha com IA' }}</button></form></div>
+{% if entity.profile %}<p class="cx-note">{{ entity.profile }}</p><p class="cx-small cx-muted">Escrita pela IA a partir de {{ entity.profile_memory_count }} memórias em {{ entity.profile_updated_at.strftime('%d/%m/%Y') }}. Confirmar na fonte antes de decidir.</p>
+{% else %}<p class="cx-muted">Ainda sem ficha. O Cortex escreve-as automaticamente para quem tem pelo menos 3 memórias, dentro do limite diário.</p>{% endif %}</section>
+<div class="cx-cols"><div>
+<section class="cx-panel"><h2>Assuntos em aberto</h2>{% for m in matters %}<div class="cx-row"><a class="cx-title" href="{{ url_for('workspace.matter', item_id=m.id) }}">{{ m.title }}</a></div>{% else %}<p class="cx-muted">Nenhum assunto em aberto ligado.</p>{% endfor %}</section>
+<section class="cx-panel"><h2>Memórias ({{ memories|length }})</h2>{% if duplicates %}<p class="cx-small cx-muted">{{ duplicates }} cópias iguais foram arquivadas (podem ser restauradas no arquivo da Memória).</p>{% endif %}
+{% for m in memories %}<details class="cx-row"><summary>{{ m.title }}</summary><p class="cx-note cx-small">{{ m.body }}</p></details>{% else %}<p class="cx-muted">Sem memórias ligadas.</p>{% endfor %}</section>
+</div><div>
+{% if people %}<section class="cx-panel"><h2>Pessoas desta empresa</h2>{% for p in people %}<div class="cx-row"><a href="{{ url_for('people.detail', entity_id=p.id) }}">{{ p.name }}</a> <span class="cx-small cx-muted">{{ p.key }} · {{ p.message_count }} emails</span></div>{% endfor %}</section>{% endif %}
+<section class="cx-panel"><h2>Emails recentes</h2>{% for msg in messages %}<div class="cx-row"><a href="{{ url_for('main.mail_message', message_id=msg.id) }}">{{ msg.subject or '(sem assunto)' }}</a><br><span class="cx-small cx-muted">{{ msg.sent_at.strftime('%d/%m/%Y') if msg.sent_at else '' }} · {{ msg.sender }}</span></div>{% else %}<p class="cx-muted">Sem emails.</p>{% endfor %}</section>
+</div></div>
+{% endblock %}

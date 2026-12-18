@@ -37,6 +37,9 @@ def create_app() -> Flask:
     app.register_blueprint(business_bp)
     from cortex.assistant_probe import probe_bp
     app.register_blueprint(probe_bp)
+    from cortex.people import people_bp
+    app.register_blueprint(people_bp)
+    import cortex.attachment_ai  # noqa: F401  (registers the attachment AI jobs table)
 
     @app.after_request
     def apply_security_headers(response):

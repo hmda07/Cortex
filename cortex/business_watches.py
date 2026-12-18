@@ -125,7 +125,7 @@ def source_candidates(owner,active):
         ~processed,or_(*conditions)))
 
 def attachments_pending(message_id):
-    return MailAttachment.query.filter(MailAttachment.mail_message_id==message_id,MailAttachment.extraction_status.in_(['pending','queued'])).first() is not None
+    return MailAttachment.query.filter(MailAttachment.mail_message_id==message_id,MailAttachment.extraction_status.in_(['pending','queued','parser_unavailable','ai_queued'])).first() is not None
 
 def consume(owner,message,active):
     accounts={a.id:a for a in MailboxAccount.query.filter_by(user_id=owner,is_active=True).all()}

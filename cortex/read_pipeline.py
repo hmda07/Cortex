@@ -167,8 +167,9 @@ def _refresh_state(record,message,account):
     body_times=[aware(p.read_at) for p in body_parts if p.read_at]
     record.body_read_at=max(body_times) if body_parts and all(p.state=='read' for p in body_parts) and body_times else None
     attachments=MailAttachment.query.filter_by(mail_message_id=message.id).all()
-    blocked=[a for a in attachments if a.extraction_status not in ('extracted','queued','parser_unavailable')]
-    pending_files=[a for a in attachments if a.extraction_status in ('queued','parser_unavailable')]
+    from cortex.attachment_text import DONE_STATUSES,PENDING_STATUSES
+    blocked=[a for a in attachments if a.extraction_status not in DONE_STATUSES+PENDING_STATUSES]
+    pending_files=[a for a in attachments if a.extraction_status in PENDING_STATUSES]
     if parts and all(p.state=='read' for p in parts) and not blocked and not pending_files:
         times=[aware(p.read_at) for p in parts if p.read_at]
         record.state='read';record.completed_at=record.completed_at or (max(times) if times else utcnow());record.error_code=None
@@ -396,7 +397,7 @@ def read_status(message,user_id):
 def reading_state_view(value):
     details={'queued':'Ainda não existe análise registada desta mensagem.',
         'partial':'Existe análise anterior ou apenas parte do conteúdo confirmada. A leitura integral ainda não está comprovada.',
-        'read':'Leitura do corpo e de todos os anexos confirmada. Análises anteriores comprovadas são aproveitadas sem nova chamada à IA.',
+        'read':'Leitura do corpo e de todos os anexos legíveis confirmada (imagens decorativas e ficheiros que nada consegue abrir ficam assinalados). Análises anteriores comprovadas são aproveitadas sem nova chamada à IA.',
         'blocked':'Há uma falha, limitação ou anexo por tratar. A leitura integral ainda não está confirmada.'}
     return dict(state=value,label=READING_LABELS[value],detail=details[value])
 
