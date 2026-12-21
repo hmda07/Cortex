@@ -3,6 +3,8 @@
 1. Gives attachments that older versions gave up on another pass (zip, plist, AI routing).
 2. Transcribes images, scanned PDFs and old Office files with the AI (own daily cap).
 3. Organises emails and memories by person and company, and writes their profiles.
+4. Marks as read every unread inbox email, of any age, that fits the owner's read rules
+   (the sync only looks at the last 30 days, to stay fast).
 """
 from __future__ import annotations
 
@@ -28,6 +30,12 @@ def _step(name, function, *args, **kwargs):
         logging.exception("%s failed.", name)
 
 
+def _sweep_rules(owner_id):
+    from cortex import info_read
+    result = info_read.run(owner_id, max_messages=200, max_seconds=120, days=None)
+    return result if result["checked"] else None
+
+
 def main() -> int:
     DATA_DIR.mkdir(exist_ok=True)
     logging.basicConfig(filename=LOG_FILE, level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -47,6 +55,7 @@ def main() -> int:
                 _step(f"owner {owner_id} attachments reclassified", attachment_ai.reclassify_existing, owner_id, limit=400, max_seconds=90)
                 _step(f"owner {owner_id} messages indexed", people.index_messages, owner_id, limit=4000, max_seconds=90)
                 _step(f"owner {owner_id} memories linked", people.index_memories, owner_id, limit=3000)
+                _step(f"owner {owner_id} old unread marked by rules", _sweep_rules, owner_id)
                 if ai_automation_enabled():
                     _step(f"owner {owner_id} attachments transcribed", attachment_ai.transcribe_pending, owner_id, max_seconds=300)
                     _step(f"owner {owner_id} profiles written", people.refresh_profiles, owner_id, max_seconds=150)
