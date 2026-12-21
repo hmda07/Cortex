@@ -1,8 +1,9 @@
-"""Owner rules for "for information" emails: mark as read after Cortex has read them, or move junk to spam.
+"""Owner rules for "for information" emails: mark as read as soon as they arrive, or move junk to spam.
 
-The owner lists senders (address or @domain) and/or subject phrases. A matching
-inbox email is marked as read on the IMAP server only when its semantic reading
-is complete (cortex_reading.state == 'read'), so its content is already in memory.
+The owner lists senders (address or @domain) and/or subject phrases. A matching unread
+inbox email is marked as read on the IMAP server at the first sync after it arrives
+(owner decision, 21/12/2026). Marking does not touch Cortex's own reading: the email
+stays queued and its content still goes into memory afterwards.
 Every mark is verified on the server and recorded; the morning briefing lists them.
 
 A rule with mode "junk" instead moves matching inbox emails (phishing, spam) to the
@@ -96,7 +97,7 @@ def _summary(config):
         return ("Move para a pasta de spam, sem ler para a memória, cada email da caixa de entrada que cumpra esta regra. "
                 "O email não é apagado e pode ser recuperado na pasta de spam. " + " · ".join(parts))
     return ("Marca como lido, na caixa de entrada, cada email que cumpra esta regra, "
-            "só depois de o Cortex o ter lido para a memória. " + " · ".join(parts))
+            "assim que chega (o Cortex lê-o para a memória a seguir). " + " · ".join(parts))
 
 
 def _save(rule, owner, name, config, fresh):
@@ -161,7 +162,6 @@ def recent_records(owner, rule_id, limit=30):
 
 
 def _candidates(owner, rule, config, limit):
-    from cortex.read_pipeline import CortexReading
     done = exists(select(InfoReadRecord.message_id).where(InfoReadRecord.user_id == owner, InfoReadRecord.message_id == MailMessage.id,
                                                          InfoReadRecord.state.in_(["marked", "already_read", "moved"])))
     retry = exists(select(InfoReadRecord.message_id).where(InfoReadRecord.user_id == owner, InfoReadRecord.message_id == MailMessage.id,
@@ -172,9 +172,8 @@ def _candidates(owner, rule, config, limit):
                      # Recent mail only: keeps the query fast (sent_at is indexed) on a large mailbox.
                      MailMessage.sent_at >= now() - timedelta(days=RECENT_DAYS)))
     if config.get("mode") != "junk":
-        # Information mail: only once its content is in memory, and only if still unread.
-        query = (query.join(CortexReading, and_(CortexReading.message_id == MailMessage.id, CortexReading.user_id == owner))
-                 .filter(CortexReading.state == "read", or_(MailMessage.flags.is_(None), ~MailMessage.flags.contains("\\Seen"))))
+        # Information mail: marked as soon as it arrives, if still unread. Reading for memory goes on regardless.
+        query = query.filter(or_(MailMessage.flags.is_(None), ~MailMessage.flags.contains("\\Seen")))
     if config.get("subjects") and not config.get("senders"):
         query = query.filter(or_(*[MailMessage.subject.ilike("%" + s.replace("%", "") + "%") for s in config["subjects"]]))
     if config.get("senders"):
@@ -307,7 +306,7 @@ def briefing_section(owner, hours=24, per_rule=12):
             lines += ["", "## Emails marcados como lidos pelo Cortex (últimas 24 h)"]
         lines += automatic
     if own_rules:
-        lines.append("As tuas regras só marcam emails já lidos pelo Cortex; o conteúdo está na memória.")
+        lines.append("As tuas regras marcam estes emails assim que chegam; o Cortex lê-os na mesma para a memória.")
     return "\n".join(lines)
 
 
