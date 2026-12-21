@@ -95,7 +95,7 @@ def process_read_receipts(rule):
                 for uid in sorted(uids):
                     message=MailMessage.query.join(MailboxAccount,MailboxAccount.id==MailMessage.mailbox_account_id).filter(MailboxAccount.user_id==owner,MailboxAccount.is_active.is_(True),MailMessage.mailbox_account_id==account_id,MailMessage.folder==folder,MailMessage.uid==uid).first()
                     if message is None:counts['awaiting_import']+=1;db.session.commit();continue
-                    message_id=message.id;info=SimpleNamespace(uid=message.uid,folder=message.folder,message_id=message.message_id)
+                    message_id=message.id;info=SimpleNamespace(uid=message.uid,folder=message.folder,message_id=message.message_id,sender=message.sender,subject=message.subject,sent_at=message.sent_at)
                     record=ReadReceiptRecord.query.filter_by(rule_id=rule_id,user_id=owner,message_id=message_id).first()
                     if record is None:
                         record=ReadReceiptRecord(rule_id=rule_id,user_id=owner,message_id=message_id,state='checking');db.session.add(record)

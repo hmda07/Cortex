@@ -214,7 +214,8 @@ def run(owner, max_messages=60, max_seconds=40):
                     account = MailboxAccount.query.filter_by(id=message.mailbox_account_id, user_id=owner, is_active=True).one()
                     if account.id not in clients:
                         clients[account.id] = connection(account)
-                    info = SimpleNamespace(uid=message.uid, message_id=message.message_id, folder=message.folder)
+                    info = SimpleNamespace(uid=message.uid, message_id=message.message_id, folder=message.folder,
+                                           sender=message.sender, subject=message.subject, sent_at=message.sent_at)
                     if junk:
                         target = junk_folder(account.id)
                         if not target:

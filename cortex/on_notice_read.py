@@ -121,7 +121,7 @@ def run(owner,max_messages=20,max_seconds=20):
                     if not rule.enabled or rule.user_id!=owner or rule.version!=json.loads(record.evidence_json)['rule_version'] or digest(message,attachments)!=record.source_digest:raise ValueError('source_or_rule_changed')
                     account=MailboxAccount.query.filter_by(user_id=owner,id=message.mailbox_account_id,is_active=True).one()
                     if account.id not in json.loads(rule.config_json).get('account_ids',[]):raise ValueError('rule_scope_changed')
-                    info=SimpleNamespace(uid=message.uid,message_id=message.message_id,folder=message.folder);aid=account.id
+                    info=SimpleNamespace(uid=message.uid,message_id=message.message_id,folder=message.folder,sender=message.sender,subject=message.subject,sent_at=message.sent_at);aid=account.id
                     account_info=SimpleNamespace(id=aid,user_id=owner,host=account.host,port=account.port,username=account.username,password_ciphertext=account.password_ciphertext,password_env=account.password_env)
                     db.session.commit()
                     if aid not in clients:clients[aid]=connection(account_info)
