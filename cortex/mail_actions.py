@@ -70,15 +70,32 @@ def flag_text(data):
         if isinstance(raw,bytes) and b'FLAGS (' in raw:return ' '.join(f.decode('ascii',errors='strict') for f in imaplib.ParseFlags(raw))
     raise ValueError('O servidor não confirmou o estado de leitura.')
 
+def _header_identity(message):
+    """Fallback identity for mail sent without a Message-ID (some system notices): sender, subject and
+    date exactly as stored at sync. None when the stored copy lacks them."""
+    sender,subject,sent=getattr(message,'sender',None),getattr(message,'subject',None),getattr(message,'sent_at',None)
+    if not sender or sent is None:return None
+    if sent.tzinfo is None:sent=sent.replace(tzinfo=timezone.utc)
+    return sender,subject,sent.astimezone(timezone.utc)
+
 def _verified_flags(client,message):
-    """Select the folder read-write and prove UID + Message-ID still name the same email. Returns its flags."""
-    if not message.message_id:raise ValueError('Este email não tem identificação suficiente para alterar a marca com segurança.')
+    """Select the folder read-write and prove the UID still names the same email: by Message-ID, or, for
+    mail without one, by sender + subject + date as stored at sync. Returns its flags."""
+    message_id=(getattr(message,'message_id',None) or '').strip()
+    identity=None if message_id else _header_identity(message)
+    if not message_id and not identity:raise ValueError('Este email não tem identificação suficiente para alterar a marca com segurança.')
     if client.select(quoted(message.folder),readonly=False)[0]!='OK':raise ValueError('A pasta não permite alterar a marca de leitura.')
-    status,data=client.uid('FETCH',str(message.uid),'(UID FLAGS BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])')
+    fields='MESSAGE-ID' if message_id else 'FROM SUBJECT DATE'
+    status,data=client.uid('FETCH',str(message.uid),'(UID FLAGS BODY.PEEK[HEADER.FIELDS ('+fields+')])')
     headers=[(head,body) for head,body in (d for d in data or [] if isinstance(d,tuple)) if isinstance(head,bytes) and re.search(rb'\bUID\s+'+str(message.uid).encode()+rb'\b',head)]
     if status!='OK' or len(headers)!=1:raise ValueError('O email já não foi localizado nesta pasta. Sincroniza antes de repetir.')
-    found=str(message_from_bytes(headers[0][1]).get('Message-ID','')).strip()
-    if found!=message.message_id.strip():raise ValueError('A identificação do email mudou. A marca não foi alterada.')
+    head=message_from_bytes(headers[0][1])
+    if message_id:
+        if str(head.get('Message-ID','')).strip()!=message_id:raise ValueError('A identificação do email mudou. A marca não foi alterada.')
+    else:
+        from cortex.mail_sync import _date,_text
+        if (_text(head.get('From')),_text(head.get('Subject')),_date(head.get('Date')))!=identity:
+            raise ValueError('A identificação do email mudou. A marca não foi alterada.')
     return flag_text(data)
 
 def move_message(client,message,target):

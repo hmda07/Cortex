@@ -186,7 +186,7 @@ def run(owner,max_messages=20,max_seconds=20):
                     attachments=MailAttachment.query.filter_by(mail_message_id=mid).order_by(MailAttachment.id).all()
                     if not rule.enabled or rule.version!=version or source_digest(message,attachments)!=record.source_digest:raise ValueError('source_or_rule_changed')
                     account=MailboxAccount.query.filter_by(user_id=owner,id=message.mailbox_account_id,is_active=True).one();aid=account.id
-                    info=SimpleNamespace(uid=message.uid,message_id=message.message_id,folder=message.folder)
+                    info=SimpleNamespace(uid=message.uid,message_id=message.message_id,folder=message.folder,sender=message.sender,subject=message.subject,sent_at=message.sent_at)
                     account_info=SimpleNamespace(id=aid,user_id=owner,host=account.host,port=account.port,username=account.username,password_ciphertext=account.password_ciphertext,password_env=account.password_env);db.session.commit()
                     if aid not in clients:clients[aid]=connection(account_info)
                     before,after=set_seen(clients[aid],info,True)
