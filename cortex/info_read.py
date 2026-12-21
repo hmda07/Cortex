@@ -161,16 +161,17 @@ def recent_records(owner, rule_id, limit=30):
             .order_by(InfoReadRecord.attempted_at.desc()).limit(limit).all())
 
 
-def _candidates(owner, rule, config, limit):
+def _candidates(owner, rule, config, limit, days=RECENT_DAYS):
     done = exists(select(InfoReadRecord.message_id).where(InfoReadRecord.user_id == owner, InfoReadRecord.message_id == MailMessage.id,
                                                          InfoReadRecord.state.in_(["marked", "already_read", "moved"])))
     retry = exists(select(InfoReadRecord.message_id).where(InfoReadRecord.user_id == owner, InfoReadRecord.message_id == MailMessage.id,
                                                           InfoReadRecord.state == "review", InfoReadRecord.attempted_at > now() - timedelta(hours=24)))
     query = (db.session.query(MailMessage).join(MailboxAccount, MailboxAccount.id == MailMessage.mailbox_account_id)
              .filter(MailboxAccount.user_id == owner, MailboxAccount.is_active.is_(True), MailboxAccount.id.in_(config.get("account_ids", [])),
-                     MailMessage.folder == MailboxAccount.inbox_folder, ~done, ~retry,
-                     # Recent mail only: keeps the query fast (sent_at is indexed) on a large mailbox.
-                     MailMessage.sent_at >= now() - timedelta(days=RECENT_DAYS)))
+                     MailMessage.folder == MailboxAccount.inbox_folder, ~done, ~retry))
+    if days:
+        # Recent mail only on every sync: keeps the query fast (sent_at is indexed) on a large mailbox.
+        query = query.filter(MailMessage.sent_at >= now() - timedelta(days=days))
     if config.get("mode") != "junk":
         # Information mail: marked as soon as it arrives, if still unread. Reading for memory goes on regardless.
         query = query.filter(or_(MailMessage.flags.is_(None), ~MailMessage.flags.contains("\\Seen")))
@@ -182,13 +183,18 @@ def _candidates(owner, rule, config, limit):
     return [m for m in rows if matches(config, m)][:limit]
 
 
-def run(owner, max_messages=60, max_seconds=40):
-    """Mark matching, fully read emails as read on the server. Returns totals."""
+def run(owner, max_messages=60, max_seconds=40, days=RECENT_DAYS):
+    """Mark matching unread emails as read on the server (or move junk). Returns totals.
+
+    days=None is the full sweep of the inbox, whatever the email's age (maintenance worker):
+    it only marks as read; junk rules keep to recent mail."""
     from cortex.mail_actions import connection, move_message, set_seen
     totals = dict(checked=0, marked=0, already_read=0, moved=0, review=0)
     for rule in CortexRule.query.filter_by(user_id=owner, kind=KIND, enabled=True).all():
         config = json.loads(rule.config_json or "{}")
-        messages = _candidates(owner, rule, config, max_messages)
+        if days is None and config.get("mode") == "junk":
+            continue
+        messages = _candidates(owner, rule, config, max_messages, days)
         if not messages:
             continue
         # Each rule gets its own time for the server work. Before, the time spent finding the
