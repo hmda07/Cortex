@@ -88,7 +88,7 @@ def parse(subject,text):
         # An unlabelled name: the single line that is not intro, greeting, label, plate, vehicle or colour.
         others=[line for line in lines if not known(line)]
         if len(others)==1 and person(others[0],allow_single=True):driver=others[0].strip(' .,:;')
-    if not person(driver,allow_single=True):return None
+    if not driver or not person(driver,allow_single=True):return None
     title=re.sub(r'(?i)^\s*(?:(?:re|fw|fwd|enc):\s*)+','',str(subject or '')).strip()
     declared=re.fullmatch(r'(?i)Acessos?\s+(?:de\s+)?clientes?[\s,:;-]+(.+)',title)
     if not declared:return None
