@@ -171,7 +171,8 @@ def _candidates(owner, rule, config, limit, days=RECENT_DAYS):
                      MailMessage.folder == MailboxAccount.inbox_folder, ~done, ~retry))
     if days:
         # Recent mail only on every sync: keeps the query fast (sent_at is indexed) on a large mailbox.
-        query = query.filter(MailMessage.sent_at >= now() - timedelta(days=days))
+        # Mail without a Date header (e.g. the scanner's emails) has no sent_at: always in the window.
+        query = query.filter(or_(MailMessage.sent_at >= now() - timedelta(days=days), MailMessage.sent_at.is_(None)))
     if config.get("mode") != "junk":
         # Information mail: marked as soon as it arrives, if still unread. Reading for memory goes on regardless.
         query = query.filter(or_(MailMessage.flags.is_(None), ~MailMessage.flags.contains("\\Seen")))
