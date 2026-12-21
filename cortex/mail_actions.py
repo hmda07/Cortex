@@ -71,12 +71,15 @@ def flag_text(data):
     raise ValueError('O servidor não confirmou o estado de leitura.')
 
 def _header_identity(message):
-    """Fallback identity for mail sent without a Message-ID (some system notices): sender, subject and
-    date exactly as stored at sync. None when the stored copy lacks them."""
+    """Fallback identity for mail sent without a Message-ID (some system notices, the scanner): sender,
+    subject and date exactly as stored at sync (no date stored = the email must have no Date header).
+    None when the stored copy has no sender."""
     sender,subject,sent=getattr(message,'sender',None),getattr(message,'subject',None),getattr(message,'sent_at',None)
-    if not sender or sent is None:return None
-    if sent.tzinfo is None:sent=sent.replace(tzinfo=timezone.utc)
-    return sender,subject,sent.astimezone(timezone.utc)
+    if not sender:return None
+    if sent is not None:
+        if sent.tzinfo is None:sent=sent.replace(tzinfo=timezone.utc)
+        sent=sent.astimezone(timezone.utc)
+    return sender,subject,sent
 
 def _verified_flags(client,message):
     """Select the folder read-write and prove the UID still names the same email: by Message-ID, or, for
